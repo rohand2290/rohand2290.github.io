@@ -175,7 +175,7 @@ void main() {
   c += texture2D(tBloom, vUv).rgb * uBloom;
   // Thin mist in front of everything, from the sky pass.
   vec4 sky = texture2D(uSkyTex, vUv);
-  c = mix(c, sky.rgb * 1.5, sky.a * 0.28);
+  c = mix(c, sky.rgb * 1.3, sky.a * 0.16);
   vec2 v = (vUv - vec2(0.5, 0.52)) * vec2(mix(1.0, uAspect, 0.35), 1.0);
   c *= mix(1.0, 0.55, smoothstep(0.35, 0.95, length(v) * 1.25));
   c = pow(filmic(c * 1.18), vec3(1.0 / 2.2));

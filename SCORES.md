@@ -5,7 +5,7 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 | # | Area | Baseline | Latest accepted | Rounds | 8+ in a row | State |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Mushrooms, lighthouse roof, rocks | 4.8 | 7.1 | 1 | 0 | open |
-| 2 | Clouds and sky | 5.5 | 5.5 | 0 | 0 | open |
+| 2 | Clouds and sky | 5.5 | 7.1 | 1 | 0 | open |
 | 3 | Light, shadow, color separation | 6.0 | 6.0 | 0 | 0 | open |
 | 4 | Water, waterfalls, puddles, rain | 5.2 | 6.7 | 1 | 0 | open |
 | 5 | Island composition, props, focal points | 6.3 | 6.3 | 0 | 0 | open |
@@ -52,3 +52,11 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 - Note: terrain albedo now has an explicit 0.604 factor. The old puddle code applied it by accident, and removing it brightens every lawn.
 - New shots: pondclose, fallclose. Before set `shots/r3-before`, accepted set `shots/r3` (all views).
 - Next round: area 2 (5.5) is now the lowest. The whole-site check follows it, after round 4.
+
+### Round 4: area 2, clouds and sky. Accepted.
+
+- Change: `sky.ts` paints rows of cumulus with drawn outlines, lit crowns and shaded bellies: two rows of loose banks high up, three rows of cloud sea below. Clear evening is a pink and violet sunset. Less mist over the bottom of the frame. The sky is drawn at a higher resolution, so it costs more: check on a real phone.
+- Critic: new 7.1, old 4.8. It could not judge drift, parallax, flash timing or shimmer.
+- Flaws: (1) lightning barely lights the sky: no hot core or falloff, and on phones the bolt lands behind the name with no cloud near it. (2) The upper bank (top right) breaks into lumpy columns with ragged bottoms and stray specks. (3) Lopsided: upper left is empty, so the storm has no ceiling. The near clouds on phones are smooth dough, with a pointed artifact at lower right of `lighthouse-phone` (570, 1520). Island undersides are close in value to storm clouds.
+- Next idea for this area: lightning as a local light inside the clouds, near white by the bolt and falling to dark silhouettes; a dark storm ceiling across the top that the bolt comes out of; more small heads on the near clouds on phones.
+- Before set `shots/r3`, accepted set `shots/r4` (all views).
