@@ -27,7 +27,7 @@ const grass = mix(mix('#3a7873', rp.muted, 0.24), rp.foam, 0.05);
 export const palette = {
   skyStorm: rp.overlay, cloudNear: rp.highlightMed, cloudFar: rp.surface,
   rain: mix(rp.subtle, rp.foam, 0.4), flash: mix(rp.text, rp.foam, 0.25),
-  grassWet: grass, grassSpeck: mix(grass, rp.foam, 0.3),
+  grassWet: grass, grassSpeck: mix(grass, rp.foam, 0.3), grassTip: mix(mix(grass, rp.gold, 0.16), rp.foam, 0.06),
   dirtLit: rock, dirtShadow: rp.highlightMed,
   bark: rp.overlay, ropePlank: mix(rp.rose, rp.subtle, 0.35), brick: rp.love,
   puddle: rp.pine, warmLight: rp.gold, crtScreen: rp.foam,
@@ -44,7 +44,7 @@ const violet = mix(rp.iris, rp.muted, 0.5);
 /** Prop colors that sit between palette tokens. Love and rose stay small; gold means "lit". */
 export const propColors = {
   roof: slate,
-  // Royce Hall on Campus: dusky rose brick, slate-violet roofs, a pale arcaded base, dark openings.
+  // Royce Hall on Campus: dusky rose brick, muted gold tile roofs, a pale arcaded base, dark openings.
   roycWall: brick,
   roycRoof: mix(rp.gold, rp.highlightHigh, 0.5),
   roycBase: plaster,
@@ -104,4 +104,14 @@ export const propColors = {
   smoke: rp.subtle,
   chimney: rp.highlightHigh,
   stone: rp.muted,
+  // Trees, timber and paving.
+  pineDark: mix(mix(rp.pine, rp.base, 0.62), grass, 0.15),
+  pineLight: mix(mix(rp.pine, rp.overlay, 0.3), grass, 0.3),
+  blossom: mix(rp.love, rp.rose, 0.55),
+  wood: mix(rp.rose, rp.highlightHigh, 0.58),
+  woodDark: mix(rp.rose, rp.overlay, 0.78),
+  tileLight: mix(rp.subtle, rp.iris, 0.2),
+  tileDark: mix(rp.highlightHigh, rp.iris, 0.1),
+  marqueeBody: mix(rp.highlightMed, rp.iris, 0.14),
+  marqueeFace: rp.surface,
 };

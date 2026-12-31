@@ -17,6 +17,7 @@ import { LightRig } from '../weather/lights';
 import { Rain, type RainMode } from '../weather/rain';
 import { IsoCamera, ISO_RIGHT, ISO_UP, screenPlaneBounds, type ScreenRect } from './camera';
 import { BridgeDip, buildBridges, type BridgeRecord } from './bridges';
+import { growFoliage } from './foliage';
 import { Gulls } from './gulls';
 import { PuddleFish } from './fish';
 import { StepCat } from './cat';
@@ -111,7 +112,9 @@ export class World {
   constructor(opts: WorldOptions) {
     this.opts = opts;
     this.reduced = opts.reducedMotion;
-    const dpr = Math.min(window.devicePixelRatio || 1, opts.isPhone ? 1.75 : 2);
+    // Very large or dense screens are drawn a little below native; the difference isn't visible.
+    const area = Math.max(1, window.innerWidth * window.innerHeight);
+    const dpr = Math.min(window.devicePixelRatio || 1, opts.isPhone ? 1.75 : 2, Math.max(1, Math.sqrt(5.2e6 / area)));
     this.renderer = new WebGLRenderer({
       canvas: opts.canvas,
       alpha: false,
@@ -133,6 +136,7 @@ export class World {
     const solid = new VoxelBatch();
     const emissive = new VoxelBatch();
     const glow = new VoxelBatch();
+    const leaves = new VoxelBatch();
     const terrain = new TerrainBatch();
     const byId = new Map(opts.spec.islands.map((s) => [s.id, s]));
     for (const spec of opts.spec.islands) {
@@ -142,12 +146,14 @@ export class World {
         if (!other) return [];
         return [Math.atan2(other.position[2] - spec.position[2], other.position[0] - spec.position[0])];
       });
-      this.islands.set(spec.id, buildIsland(spec, solid, emissive, glow, this.lights, terrain, bridgeAngles));
+      this.islands.set(spec.id, buildIsland(spec, solid, emissive, glow, leaves, this.lights, terrain, bridgeAngles));
     }
     this.bridges = buildBridges(opts.spec.bridges, new Map(opts.spec.islands.map((s) => [s.id, s])), solid);
 
     // Waterfalls add their spring stones to the solid batch, so they go in before it's built.
     this.waterfalls = new Waterfalls(opts.spec.islands, this.islands, this.lights, solid);
+    const grass = growFoliage(opts.spec, this.islands, solid, opts.isPhone);
+
     const solids = solid.build((shape) => litMaterial({ box: shape === 'cube' }));
     this.bridgeDip = new BridgeDip(this.bridges, solids.cubes);
     const lit = emissive.build(() => emissiveMaterial(), true);
@@ -155,10 +161,11 @@ export class World {
     // Mushroom caps: shaded like anything else, and faintly lit from within.
     const glows = glow.build((shape) => litMaterial({ box: shape === 'cube', glow: 0.1 }));
     const land = terrain.build();
-    this.scene.add(land, solids.group, lit.group, glows.group);
+    const crowns = leaves.build(() => litMaterial({ sway: 'leaves' }));
+    this.scene.add(land, solids.group, lit.group, glows.group, crowns.group);
     // Everything in the scene so far stands still on its island, so its shadows are drawn once.
     bakeLighting(this.renderer, this.scene, land, opts.isPhone);
-    this.scene.add(this.lights.group, this.waterfalls.group);
+    this.scene.add(this.lights.group, this.waterfalls.group, grass);
 
     this.sky = new Sky(opts.isPhone);
     this.scene.add(this.backdrop(), this.bolt);
@@ -524,32 +531,37 @@ export class World {
     requestAnimationFrame(frame);
   }
 
-  /** Thin out the rain if frames get slow (60fps target on desktop, 30fps on phones). */
+  /**
+   * Gives up detail when frames get slow (60 fps target on desktop, 30 on phones), one step per
+   * check: thinner rain, then mirror reflections, then resolution, then bloom and tilt-shift.
+   */
   private watchPerformance(now: number, dt: number) {
     if (this.reduced || (import.meta.env.DEV && (window as { __fullQuality?: boolean }).__fullQuality)) return;
     this.frameTimes.push(dt * 1000);
     if (now < this.perfCheckAt) return;
     this.perfCheckAt = now + 2000;
-    const sorted = [...this.frameTimes].sort((a, b) => a - b);
+    const sorted = this.frameTimes.sort((a, b) => a - b);
     this.frameTimes = [];
     const median = sorted[Math.floor(sorted.length / 2)] ?? 16;
-    const budget = this.opts.isPhone ? 34 : 18.5;
-    const density = this.rain.getDensity();
-    if (median > budget && density > 0.25) this.rain.setDensity(Math.max(0.25, density * 0.75));
-    // Then the post-processing: two slow checks in a row at minimum rain turn it off.
-    else if (median > budget && this.fx.enabled) {
-      if (++this.slowChecks >= 2) {
-        this.fx.enabled = false;
-        this.slowChecks = 0;
-      }
+    if (median <= (this.opts.isPhone ? 34 : 18.5)) {
+      this.slowChecks = 0;
+      return;
     }
-    // Rain first, then the character's animation detail: two slow checks in a row (about 4s) at minimum rain.
-    else if (median > budget && this.opts.isPhone && this.onStillSlow) {
-      if (++this.slowChecks >= 2) {
-        this.onStillSlow();
-        this.onStillSlow = null;
-      }
-    } else this.slowChecks = 0;
+    const density = this.rain.getDensity();
+    if (density > 0.45) return this.rain.setDensity(density * 0.65);
+    // Past this point each step is visible, so wait for two slow checks in a row.
+    if (++this.slowChecks < 2) return;
+    this.slowChecks = 0;
+    const dpr = this.renderer.getPixelRatio();
+    if (this.fx.reflections) this.fx.reflections = false;
+    else if (dpr > 1) {
+      this.renderer.setPixelRatio(Math.max(1, dpr * 0.75));
+      this.resize();
+    } else if (this.fx.enabled) this.fx.enabled = false;
+    else {
+      this.onStillSlow?.();
+      this.onStillSlow = null;
+    }
   }
 }
 

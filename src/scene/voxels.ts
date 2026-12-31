@@ -40,7 +40,7 @@ export function withBob<M extends Material>(material: M, key = 'bob'): M {
 }
 
 /** Base shapes, each one unit across and one tall, centered on the origin, with flat faces. */
-export type Shape = 'cube' | 'octagon' | 'cone' | 'blob';
+export type Shape = 'cube' | 'octagon' | 'taper' | 'cone' | 'blob' | 'crown';
 
 const OCT = 0.5 / Math.cos(Math.PI / 8); // corner radius that puts the flats one unit apart
 const geometries: Partial<Record<Shape, BufferGeometry>> = {};
@@ -49,12 +49,28 @@ export function shapeGeometry(shape: Shape): BufferGeometry {
   return (geometries[shape] ??= makeGeometry(shape));
 }
 
+/** Pushes corners in and out so a ball reads as rock or leaves. Shared corners move together. */
+function lumpy(g: BufferGeometry, amount: number): BufferGeometry {
+  const p = g.getAttribute('position');
+  const v = new Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const h = Math.abs(Math.sin(Math.round(v.x * 50) * 12.9 + Math.round(v.y * 50) * 78.2 + Math.round(v.z * 50) * 37.7) * 43758.5) % 1;
+    v.multiplyScalar(1 + (h - 0.6) * amount);
+    if (v.y < -0.3) v.y = -0.3 + (v.y + 0.3) * 0.3; // sits flat
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  return g;
+}
+
 function makeGeometry(shape: Shape): BufferGeometry {
   if (shape === 'cube') return new BoxGeometry(1, 1, 1);
   const g =
     shape === 'octagon' ? new CylinderGeometry(OCT, OCT, 1, 8, 1, false, Math.PI / 8)
     : shape === 'cone' ? new ConeGeometry(OCT, 1, 8, 1, false, Math.PI / 8)
-    : new IcosahedronGeometry(0.5, 1);
+    : shape === 'taper' ? new CylinderGeometry(OCT * 0.6, OCT, 1, 8, 1, false, Math.PI / 8)
+    : shape === 'blob' ? lumpy(new IcosahedronGeometry(0.5, 1), 0.3)
+    : lumpy(new IcosahedronGeometry(0.5, 2), 0.2);
   const flat = g.index ? g.toNonIndexed() : g;
   flat.computeVertexNormals();
   return flat;

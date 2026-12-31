@@ -180,6 +180,10 @@ flat varying vec3 vAy;
 flat varying vec3 vAz;
 #endif
 uniform vec3 uColor;
+#ifdef SWAY
+uniform float uTime;
+uniform float uTops[${MAX_ISLANDS}];
+#endif
 vec3 toLinear(vec3 c) { return pow(c, vec3(2.2)); }
 void main() {
   mat4 m = modelMatrix;
@@ -208,6 +212,18 @@ void main() {
   vAx = m[0].xyz / vSize.x;
   vAy = m[1].xyz / vSize.y;
   vAz = m[2].xyz / vSize.z;
+  #endif
+  #ifdef SWAY
+  // Gusts roll across the islands; tips move, roots don't.
+  float gust = 0.55 + 0.45 * sin(uTime * 0.5 + wp.x * 0.12 - wp.z * 0.1);
+  float w = sin(uTime * 1.9 + wp.x * 0.9 + wp.z * 0.6) + 0.4 * sin(uTime * 4.3 + wp.x * 2.3);
+  #if SWAY == 1
+  float give = position.y * 0.09;
+  vPos.y = wp.y - position.y * 0.2; // shade a blade like the ground under it
+  #else
+  float give = clamp((wp.y - uTops[vIsland]) / 6.0, 0.0, 1.0) * 0.1;
+  #endif
+  wp.xz += vec2(-1.0, 0.55) * (w * gust - 0.5 * gust) * give;
   #endif
   wp.y += islandBob(wp.xz);
   gl_Position = projectionMatrix * viewMatrix * wp;
@@ -364,6 +380,10 @@ void main() {
   float gloss = 34.0;
   // Alpha is how matte the surface is; the reflection pass reads it (postfx.ts).
   float reflective = up * wet * REFLECT;
+  #ifdef SWAY
+  reflective = 0.0;
+  wet *= 0.4;
+  #endif
 
   #ifdef TERRAIN
   float lawn = up * step(-0.9, h);
@@ -371,7 +391,7 @@ void main() {
   albedo = mix(albedo * (0.84 + 0.3 * vnoise(vec2(vPos.y * 3.2 + broad, 4.0))), albedo * mix(vec3(0.9, 0.96, 1.02), vec3(1.14, 1.1, 0.98), vnoise(vPos.xz * 0.32 + 5.0)), lawn);
   albedo *= 1.0 + (vnoise(vPos.xz * vec2(9.0, 9.0)) - 0.5) * 0.12 * lawn;
   float pd = lawn > 0.5 && abs(h) < 0.12 ? puddleAt(vPos.xz) : 0.0;
-  float puddle = smoothstep(0.0, 0.07, pd);
+  float puddle = smoothstep(0.0, 0.16, pd);
   // A dark, soaked bank around the water, then the water itself.
   albedo *= 1.0 - 0.4 * smoothstep(-0.28, 0.02, pd) * (1.0 - puddle);
   albedo = mix(albedo, vec3(0.02, 0.075, 0.1), puddle * 0.9);
@@ -400,6 +420,8 @@ export interface LitOptions {
   /** Cube geometry: soften the edges. */
   box?: boolean;
   terrain?: boolean;
+  /** Moves in the wind: a blade of grass, or the crown of a tree. */
+  sway?: 'grass' | 'leaves';
   /** Light the surface gives off by itself, as a multiple of its color. */
   glow?: number;
 }
@@ -416,11 +438,12 @@ export function litMaterial(o: LitOptions = {}): ShaderMaterial {
     TAPS: phone ? '5' : '12',
     SOFT: '1.0',
     // Phones keep mirror reflections to the puddles.
-    REFLECT: phone ? '0.0' : '0.2',
+    REFLECT: phone ? '0.0' : '0.11',
     LAMP_COUNT: phone ? '4' : String(LAMPS),
   };
   if (o.box) defines.BOX = '';
   if (o.terrain) defines.TERRAIN = '';
+  if (o.sway) defines.SWAY = o.sway === 'grass' ? '1' : '2';
   return new ShaderMaterial({
     vertexShader: VERT,
     fragmentShader: FRAG,

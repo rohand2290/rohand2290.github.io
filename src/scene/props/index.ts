@@ -4,6 +4,7 @@ import type { PropSpec } from '../../content/types';
 import { ISO_RIGHT } from '../camera';
 import type { VoxelBatch } from '../voxels';
 import type { LightRig } from '../../weather/lights';
+import { blossomTree, boulders, cottage, crates, lampPost, lookout, marquee, path, pine, plaza, rowboat, stringLights, vending } from './scenery';
 import { GRAPH_NODES, groveShroom } from '../../world/navGrid';
 
 export interface PropContext {
@@ -11,6 +12,8 @@ export interface PropContext {
   emissive: VoxelBatch;
   /** Shaded like `solid`, but blooms (mushroom caps lit from within). */
   glow: VoxelBatch;
+  /** Foliage, which leans in the wind. */
+  leaves: VoxelBatch;
   lights: LightRig;
   islandId: string;
   /** World position of the island's top center. */
@@ -233,18 +236,6 @@ function labBuilding(ctx: PropContext, p: Vector3) {
   lights.addHalo(ctx.islandId, new Vector3(hx1 + 0.6, y0 + 0.8, p.z + 0.5), 5, palette.warmLight, 0.07);
 }
 
-function tree(ctx: PropContext, p: Vector3, spec: PropSpec) {
-  const { solid } = ctx;
-  const s = Number(spec.scale ?? 1);
-  const at = (h: number, side = 0) =>
-    new Vector3(p.x, p.y + h * s, p.z).addScaledVector(LEFT, side * s);
-  // 1-voxel trunk, two forked branches and a small twig. No leaves.
-  solid.beam(at(0), at(3.3), 0.2 * s, propColors.trunk);
-  solid.beam(at(1.8), at(3.0, 0.85), 0.14 * s, propColors.trunk);
-  solid.beam(at(2.1), at(3.2, -0.8), 0.14 * s, propColors.trunk);
-  solid.beam(at(2.55, 0.42), at(3.05, 0.55).addScaledVector(TOWARD, -0.25 * s), 0.1 * s, propColors.trunk);
-}
-
 function puddle(ctx: PropContext, p: Vector3, spec: PropSpec) {
   ctx.lights.addPuddle(p, Number(spec.r ?? 1));
 }
@@ -332,21 +323,13 @@ function shroom(ctx: PropContext, x: number, y: number, z: number, h: number, ca
   const f = ShroomFrame.at(x, y, z, opts.lean ?? LEFT, opts.angle ?? 0.05);
   const bell = !!opts.bell;
 
-  // Stem: stacked octagons. Widest at the foot, pinched below the cap, then a short flare.
+  // Stem: one tapering piece from the foot to the neck, then a short flare under the cap.
   const foot = capW * (bell ? 0.36 : 0.34);
-  const neck = capW * (bell ? 0.22 : 0.2);
-  const segs = Math.max(4, Math.round(h / 0.22));
-  const sh = h / segs;
-  for (let i = 0; i < segs; i++) {
-    const u = (i + 0.5) / segs;
-    let w = neck + (foot - neck) * Math.pow(1 - u, 2.4);
-    if (u > 0.86) w += (u - 0.86) * capW * 0.55;
-    const col = u < 0.3 ? propColors.shroomFoot : propColors.shroomStem;
-    f.octagon(solid, i * sh, w, sh, col);
-  }
+  const neck = foot * 0.6;
+  f.box(solid.of('taper'), 0, h * 0.45, 0, foot, h * 0.9, foot, propColors.shroomStem);
+  f.octagon(solid, h * 0.88, neck * 1.25, h * 0.12, propColors.shroomFoot);
   // The foot swells out just above the grass.
   f.octagon(solid, 0, foot * 1.12, Math.min(0.18, h * 0.08), propColors.shroomFoot);
-  solid.standing(x, y, z, foot * 1.5, 0.06, foot * 1.5, propColors.tuft);
 
   // Cap. Glowing gills underneath, then a downturned rim and a flat-topped dome.
   const capH = capW * (bell ? 0.42 : 0.26);
@@ -478,20 +461,6 @@ function graphSculpture(ctx: PropContext, p: Vector3) {
 function mushroom(ctx: PropContext, p: Vector3, spec: PropSpec) {
   const { h, capW } = groveShroom(Number(spec.scale ?? 0.4));
   shroom(ctx, p.x, p.y, p.z, h, capW, Math.round(p.x * 13 + p.z * 7));
-}
-
-/** A tall, dark forest trunk with a few stubby branches near the top, the Grove's backdrop. */
-function forestTree(ctx: PropContext, p: Vector3, spec: PropSpec) {
-  const { solid } = ctx;
-  const s = Number(spec.scale ?? 1);
-  const h = 6 * s;
-  const at = (y: number, side = 0, fwd = 0) =>
-    new Vector3(p.x, p.y + y, p.z).addScaledVector(LEFT, side).addScaledVector(TOWARD, fwd);
-  solid.standing(p.x, p.y, p.z, 0.5, 0.25, 0.5, propColors.forestTrunk);
-  solid.beam(at(0), at(h), 0.3, propColors.forestTrunk);
-  solid.beam(at(h * 0.62), at(h * 0.8, 0.7), 0.14, propColors.forestTrunk);
-  solid.beam(at(h * 0.72), at(h * 0.9, -0.6, -0.2), 0.14, propColors.forestTrunk);
-  solid.beam(at(h * 0.45), at(h * 0.55, -0.45), 0.1, propColors.forestTrunk);
 }
 
 /**
@@ -677,12 +646,23 @@ const builders: Record<string, PropBuilder> = {
   terminal,
   'brick-building': brickBuilding,
   'lab-building': labBuilding,
-  tree,
+  tree: blossomTree,
+  path,
+  'lamp-post': lampPost,
+  crates,
+  marquee,
+  plaza,
+  'string-lights': stringLights,
+  vending,
+  cottage,
+  lookout,
+  rowboat,
+  boulders,
   puddle,
   helix,
   'graph-sculpture': graphSculpture,
   mushroom,
-  'forest-tree': forestTree,
+  'forest-tree': pine,
   'arcade-cabinet': arcadeCabinet,
   lighthouse,
 };

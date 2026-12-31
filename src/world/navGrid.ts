@@ -45,6 +45,20 @@ function propFootprint(p: PropSpec): [number, number] | null {
       return [0.9, 0.3];
     case 'terminal':
       return [0.9, 0.8];
+    case 'lamp-post':
+      return [0.2, 0.2];
+    case 'crates':
+      return [1.1, 0.7];
+    case 'marquee':
+      return [5.8, 0.7];
+    case 'vending':
+      return [1.05, 0.8];
+    case 'cottage':
+      return [2.4, 2];
+    case 'rowboat':
+      return [1.9, 1.2];
+    case 'boulders':
+      return [1.6, 1.2];
     default:
       return null; // puddles, the graph sculpture's flat edges: walk right over them
   }

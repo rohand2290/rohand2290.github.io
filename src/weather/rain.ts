@@ -90,14 +90,14 @@ uniform float uFlash;
 varying vec2 vQ;
 varying float vLife;
 void main() {
-  // A flattened ring on the surface with a small crown of droplets thrown above it.
+  // A thin flattened ring on the surface and two droplets thrown up from it.
   vec2 g = vec2(vQ.x, (vQ.y + 0.55) * 1.75);
-  float ring = 1.0 - smoothstep(0.0, 0.22, abs(length(g) - 0.72));
+  float ring = 1.0 - smoothstep(0.0, 0.13, abs(length(g) - 0.3 - 0.5 * vLife));
   float arc = vLife * (1.0 - vLife) * 4.0;
   float drops = 0.0;
-  for (int i = 0; i < 3; i++) {
-    float s = float(i) - 1.0;
-    drops += 1.0 - smoothstep(0.06, 0.2, length(vQ - vec2(s * (0.25 + 0.5 * vLife), -0.5 + arc * (1.15 - 0.35 * abs(s)))));
+  for (int i = 0; i < 2; i++) {
+    float s = float(i) * 1.5 - 0.6;
+    drops += 1.0 - smoothstep(0.03, 0.13, length(vQ - vec2(s * (0.25 + 0.5 * vLife), -0.5 + arc * (1.15 - 0.35 * abs(s)))));
   }
   float a = max(ring * 0.5, min(drops, 1.0) * 0.9) * (1.0 - vLife);
   gl_FragColor = vec4(uColor + uFlashColor * uFlash, a * 0.55);

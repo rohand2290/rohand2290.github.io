@@ -1,5 +1,5 @@
 import { Box3, Matrix4, Quaternion, Vector3, Euler } from 'three';
-import { palette, propColors } from '../palette';
+import { propColors } from '../palette';
 import type { IslandSpec } from '../content/types';
 import type { VoxelBatch } from './voxels';
 import type { LightRig } from '../weather/lights';
@@ -44,6 +44,7 @@ export function buildIsland(
   emissive: VoxelBatch,
   /** Shaded solids that also bloom (the Grove's mushroom caps). */
   glow: VoxelBatch,
+  leaves: VoxelBatch,
   lights: LightRig,
   terrain: TerrainBatch,
   /** World-space angles (atan2(dz, dx)) toward the islands this one bridges to. */
@@ -65,23 +66,14 @@ export function buildIsland(
   for (let i = 0; i < rockCount; i++) {
     const r = rimPoints[Math.floor(rand() * rimPoints.length)];
     if (r.knoll < 0.08 && rand() < 0.7) continue;
-    const size = 0.25 + rand() * 0.35;
+    const size = 0.4 + rand() * 0.55;
     q.setFromEuler(e.set((rand() - 0.5) * 0.6, rand() * Math.PI, (rand() - 0.5) * 0.6));
     const pos = r.p.clone().add(new Vector3(0, size * 0.3, 0));
     m.compose(pos, q, new Vector3(size * (1 + rand() * 0.5), size * 0.75, size));
-    solid.push(m.clone(), propColors.stone);
+    solid.of('blob').push(m.clone(), propColors.stone);
   }
 
-  // Grass specks: little flat voxels scattered on the wet grass.
-  const specks = Math.round((s * s) / 7);
-  for (let i = 0; i < specks; i++) {
-    const sx = x + (rand() - 0.5) * (s - 1);
-    const sz = z + (rand() - 0.5) * (s - 1);
-    const along = rand() > 0.5;
-    solid.box(sx, y + 0.015, sz, along ? 0.36 : 0.14, 0.03, along ? 0.14 : 0.36, palette.grassSpeck);
-  }
-
-  const ctx = { solid, emissive, glow, lights, islandId: spec.id, origin: top };
+  const ctx = { solid, emissive, glow, leaves, lights, islandId: spec.id, origin: top };
   for (const prop of spec.props) buildProp(ctx, prop);
 
   const half = s / 2 + maxRim;

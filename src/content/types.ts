@@ -29,8 +29,11 @@ export interface IslandSpec {
   resumeSection: string;
   /** World [x, y, z] of the island's top center. */
   position: [number, number, number];
+  /** Where it goes on phones, whose screens are tall (see world/layout.ts). */
+  phonePosition?: [number, number, number];
+  phoneLabel?: [number, number, number];
   footprint: number;
-  /** Label anchor offset from the top center. */
+  /** Label anchor offset from the top center; the label hangs below this point, clear of the props. */
   label: [number, number, number];
   props: PropSpec[];
   /** Water spilling off the rim: world angle in degrees (0 = +x, 90 = +z) and sheet width. */
