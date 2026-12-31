@@ -44,6 +44,14 @@ function linkHtml(l: { label: string; href: string }): string {
   return `<a href="${esc(resolveHref(l.href))}">${esc(l.label)}</a>`;
 }
 
+/** The world's own typefaces, served beside the page so it needs neither JavaScript nor another site. */
+const FONTS = {
+  'pixelify-600.woff2': '@fontsource/pixelify-sans/files/pixelify-sans-latin-600-normal.woff2',
+  'plex-400.woff2': '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2',
+  'plex-600.woff2': '@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal.woff2',
+};
+const fontFile = (root: string, name: string) => readFileSync(join(root, 'node_modules', FONTS[name as keyof typeof FONTS]));
+
 export function buildResumeHtml(root: string): string {
   const { world, site, items } = loadContent(root);
   const hasPdf = existsSync(join(root, 'public', 'resume.pdf'));
@@ -87,24 +95,36 @@ export function buildResumeHtml(root: string): string {
 <meta name="theme-color" content="#191724">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <style>
-  :root { --paper:#191724; --ink:#e0def4; --muted:#908caa; --frame:#9ccfd8; --plate:#26233a; --line:#524f67; --accent:#f6c177; color-scheme: dark; }
+  :root { --paper:#191724; --ink:#e0def4; --muted:#a9a5c0; --frame:#9ccfd8; --plate:#26233a; --line:#524f67; --accent:#f6c177; color-scheme: dark; }
+  @font-face { font-family: "Pixelify Sans"; font-weight: 600; font-display: swap; src: url(pixelify-600.woff2) format("woff2"); }
+  @font-face { font-family: "IBM Plex Mono"; font-weight: 400; font-display: swap; src: url(plex-400.woff2) format("woff2"); }
+  @font-face { font-family: "IBM Plex Mono"; font-weight: 600; font-display: swap; src: url(plex-600.woff2) format("woff2"); }
   * { box-sizing: border-box; }
   html { background: var(--paper); color: var(--ink); }
-  body { margin: 0 auto; max-width: 46rem; padding: 2.5rem 1rem 4rem;
+  .banner { display: block; width: 100%; height: clamp(190px, 34vw, 400px); object-fit: cover; object-position: 50% 45%;
+    -webkit-mask-image: linear-gradient(#000 62%, transparent); mask-image: linear-gradient(#000 62%, transparent); }
+  h1, h2, h3, .actions a { font-family: "Pixelify Sans", ui-sans-serif, system-ui, sans-serif; font-weight: 600; }
+  strong, h4 { font-weight: 600; }
+  body { margin: 0; }
+  .page { position: relative; margin: -3.5rem auto 0; max-width: 48rem; padding: 0 1rem 4rem; }
+  body {
     font: 15px/1.55 "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
   a { color: var(--frame); text-underline-offset: 2px; }
   a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  header { border-bottom: 2px solid var(--line); padding-bottom: 1rem; margin-bottom: 1.5rem; }
-  h1 { font-size: 2rem; line-height: 1.1; margin: 0 0 .25rem; letter-spacing: -0.01em; }
+  header { margin-bottom: 2rem; }
+  h1 { font-size: clamp(2rem, 7vw, 2.6rem); text-shadow: 0 2px 0 var(--paper), 0 0 16px var(--paper); line-height: 1.1; margin: 0 0 .25rem; letter-spacing: -0.01em; }
   .tagline { margin: 0; color: var(--muted); }
   .actions { margin-top: .9rem; display: flex; flex-wrap: wrap; gap: .5rem; }
-  .actions a { display: inline-block; padding: .4rem .8rem; border: 2px solid var(--line); color: var(--ink);
-    text-decoration: none; background: var(--plate); }
-  .actions a.primary { background: var(--accent); border-color: var(--accent); color: var(--paper); }
-  h2 { font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; margin: 2rem 0 .75rem;
-    padding-bottom: .3rem; border-bottom: 1px solid var(--line); color: var(--accent); }
-  article { margin-bottom: 1.4rem; break-inside: avoid; }
-  h3 { font-size: 1.05rem; margin: 0; }
+  .actions a { display: inline-flex; align-items: center; min-height: 44px; padding: .4rem 1.1rem; border-radius: 9px; color: var(--ink);
+    box-shadow: inset 0 1px 0 #5a5478, 0 4px 0 #0f0e17;
+    text-decoration: none; background: #353150; }
+  .actions a:hover { background: #443f63; }
+  .actions a.primary:hover { background: #fad39b; }
+  .actions a.primary { background: var(--accent); color: var(--paper); box-shadow: inset 0 1px 0 #ffe3b8, 0 4px 0 #a9784a; }
+  h2 { font-size: 1.5rem; line-height: 1.1; margin: 2.5rem 0 .9rem; color: var(--accent); }
+  article { margin-bottom: 1.1rem; padding: 1.2rem 1.4rem 1.3rem; background: #1f1d2e; border-radius: 16px;
+    box-shadow: inset 0 1px 0 var(--line), 0 4px 0 #0f0e17; break-inside: avoid; }
+  h3 { font-size: 1.3rem; line-height: 1.2; margin: 0 0 .15rem; }
   h4 { font-size: .9rem; margin: .9rem 0 .2rem; }
   .eyebrow { margin: 0; font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   .summary { margin: .3rem 0; }
@@ -116,7 +136,11 @@ export function buildResumeHtml(root: string): string {
   #no-webgl:target { display: block; }
   @media print {
     :root { --paper:#fff; --ink:#191724; --muted:#524f67; --frame:#26233a; --accent:#191724; --line:#908caa; color-scheme: light; }
-    body { padding: 0; max-width: none; font-size: 11pt; }
+    .banner { display: none; }
+    h1 { text-shadow: none; }
+    .page { margin: 0; padding: 0; max-width: none; }
+    article { background: none; box-shadow: none; padding: 0; }
+    body { font-size: 11pt; }
     .actions, .notice { display: none !important; }
     a { color: inherit; }
     .links a[href^="http"]::after { content: " (" attr(href) ")"; }
@@ -124,6 +148,8 @@ export function buildResumeHtml(root: string): string {
 </style>
 </head>
 <body>
+  <img class="banner" src="../islands.webp" alt="" width="1800" height="640">
+  <div class="page">
   <p class="notice" id="no-webgl" role="status">Your browser can't show the 3D world (WebGL is unavailable), so here's the plain version. Nothing is missing.</p>
   <header>
     <h1>${esc(site.fullName)}</h1>
@@ -135,6 +161,7 @@ export function buildResumeHtml(root: string): string {
   </header>
   <main>${body}
   </main>
+  </div>
 </body>
 </html>
 `;
@@ -156,6 +183,12 @@ export function resumePlugin(): Plugin {
           res.end(buildResumeHtml(root));
           return;
         }
+        const font = url.match(/^\/resume\/([\w-]+\.woff2)$/)?.[1];
+        if (font && font in FONTS) {
+          res.setHeader('Content-Type', 'font/woff2');
+          res.end(fontFile(root, font));
+          return;
+        }
         next();
       });
     },
@@ -169,6 +202,7 @@ export function resumePlugin(): Plugin {
     },
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'resume/index.html', source: buildResumeHtml(root) });
+      for (const name of Object.keys(FONTS)) this.emitFile({ type: 'asset', fileName: `resume/${name}`, source: fontFile(root, name) });
     },
   };
 }

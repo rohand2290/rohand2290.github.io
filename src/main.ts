@@ -16,6 +16,7 @@ import { Note, Panel } from './ui/note';
 import { parseHash, pushRoute, replaceRoute } from './ui/router';
 import { Keyboard } from './input/keyboard';
 import { initPointer } from './input/pointer';
+import { setLabel } from './ui/icons';
 import { Joystick } from './input/touch';
 import type { Interactable } from './world/interactables';
 import type { Player } from './player/view';
@@ -80,7 +81,7 @@ const joystick = new Joystick($('app'), () => player?.controller.interrupt());
 const fadeEl = $('fade');
 const skipBtn = $<HTMLButtonElement>('skip-toggle');
 function renderSkip() {
-  skipBtn.textContent = `Skip walking: ${state.skipWalking ? 'on' : 'off'}`;
+  setLabel(skipBtn, 'skip', `Skip walking: ${state.skipWalking ? 'on' : 'off'}`);
   skipBtn.setAttribute('aria-pressed', String(state.skipWalking));
 }
 renderSkip();
@@ -129,11 +130,13 @@ function syncLightning() {
 }
 
 let navHeight = 0;
+let headerHeight = 0;
 function measureChrome() {
   const navRect = navEl.getBoundingClientRect();
   navHeight = navRect.height ? window.innerHeight - navRect.top : 0; // 0 while an open sheet hides it
   const root = document.documentElement.style;
-  root.setProperty('--header-h', `${Math.round(header.getBoundingClientRect().bottom)}px`);
+  headerHeight = header.getBoundingClientRect().bottom;
+  root.setProperty('--header-h', `${Math.round(headerHeight)}px`);
   root.setProperty('--nav-h', `${Math.round(window.innerHeight - navEl.getBoundingClientRect().top)}px`);
 }
 
@@ -447,7 +450,7 @@ async function boot() {
     const floor = window.innerHeight - navHeight;
     for (const [id, island] of world!.islands) {
       const p = world!.project(island.labelAnchor);
-      labels.place(id, p.x, p.y, floor);
+      labels.place(id, p.x, p.y, floor, headerHeight);
     }
     updateHint();
     fadeEl.style.opacity = String(player?.controller.fadeLevel ?? 0);

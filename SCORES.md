@@ -10,7 +10,7 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 | 4 | Water, waterfalls, puddles, rain | 5.2 | 6.7 | 1 | 0 | open |
 | 5 | Island composition, props, focal points | 6.3 | 6.3 | 0 | 0 | open |
 | 6 | Player, creatures, motion | 4.5 | 7.3 | 1 | 0 | open |
-| 7 | Interface and phones | 6.2 | 6.2 | 0 | 0 | open |
+| 7 | Interface and phones | 6.2 | 6.9 | 1 | 0 | open |
 
 ## Baseline flaws (fresh critic, loop-0)
 
@@ -79,3 +79,13 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 - Next idea for this area: keep the pools, and add storm-only wet reflections as soft vertical streaks below each lamp, window and neon tube, blurred in their own pass and fading with distance. Less scatter where ground is in shadow, lower lamp power on white walls, less violet scatter in the Grove.
 - Before set `shots/r4`, accepted set `shots/r5` (all views).
 - Next round: area 7 (6.2) is now the lowest, then 5 (6.3).
+
+### Round 6: area 7, interface and phones. Accepted.
+
+- Change: raised key buttons, island names as signs hung on ropes, an island dock with drawn icons that is a tab bar on phones, a one-row phone header, rounded note and reading boards with a cloud foot, and a resume page with the game's fonts and a rendered picture of the islands. On phones the three toggles show icons only; their text stays for screen readers.
+- Critic: new 6.9, old 4.9. It could not judge hover, press, focus, motion, joystick feel, or whether icon-only buttons are understood.
+- Flaws: (1) Too much interface at rest, and island names appear twice (signs and dock). The hint strip looks like debug text. (2) On phones the tagline runs across the Lab when it is under the header, and sits away from the name. (3) The reading panel is a slab of text with an empty lower half, an orphaned "CA", no picture of the island, and flat clip-art clouds. Minor: sign ropes barely meet the rock, and the name overlaps the lighthouse on the phone resume.
+- Next idea for this area: show the hint, then fade it once the visitor has moved (keep the copy reachable); pull the tagline up under the name; a rendered picture of the island at the top of the panel; softer clouds to match the sky. A single settings menu would change the controls, so ask the user first.
+- `node scripts/banner.mjs` renders `public/islands.webp`. Run it again after the last round so it matches the final islands.
+- Before set `shots/r5`, accepted set `shots/r6` (all views).
+- Next round: area 5 (6.3) is now the lowest. Start with the Campus hall, per the whole-site check.

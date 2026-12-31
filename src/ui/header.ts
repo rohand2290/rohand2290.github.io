@@ -1,5 +1,6 @@
 import type { WeatherMode } from '../scene/world';
 import type { Sound } from '../weather/audio';
+import { setLabel } from './icons';
 
 const MODES: { id: WeatherMode; label: string }[] = [
   { id: 'storm', label: 'Storm' },
@@ -13,7 +14,7 @@ export function initHeader(sound: Sound, onWeather: (mode: WeatherMode) => void)
   const weatherBtn = document.getElementById('weather-toggle') as HTMLButtonElement;
 
   const renderSound = () => {
-    soundBtn.textContent = `Sound: ${sound.enabled ? 'on' : 'off'}`;
+    setLabel(soundBtn, sound.enabled ? 'soundOn' : 'soundOff', `Sound: ${sound.enabled ? 'on' : 'off'}`);
     soundBtn.setAttribute('aria-pressed', String(sound.enabled));
   };
   renderSound();
@@ -37,7 +38,7 @@ export function initHeader(sound: Sound, onWeather: (mode: WeatherMode) => void)
 
   let mode = 0;
   const renderWeather = () => {
-    weatherBtn.textContent = `Weather: ${MODES[mode].label}`;
+    setLabel(weatherBtn, MODES[mode].id, `Weather: ${MODES[mode].label}`);
     weatherBtn.setAttribute('aria-label', `Weather: ${MODES[mode].label}. Change weather`);
   };
   renderWeather();

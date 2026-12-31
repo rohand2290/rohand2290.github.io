@@ -1,4 +1,5 @@
 import type { IslandSpec } from '../content/types';
+import { setLabel } from './icons';
 
 /** One button per island along the bottom; the current island uses the dark style. */
 export class Nav {
@@ -10,7 +11,7 @@ export class Nav {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'btn';
-      btn.textContent = island.name;
+      setLabel(btn, island.id, island.name);
       btn.dataset.island = island.id;
       btn.addEventListener('click', (e) => open(island.id, e.detail === 0));
       li.appendChild(btn);

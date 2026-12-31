@@ -31,8 +31,8 @@ export class Labels {
     for (const [id, el] of this.els) this.sizes.set(id, { w: el.offsetWidth, h: el.offsetHeight });
   }
 
-  /** `floor` is the top of the nav: a sign that would run into it steps aside, since the nav names the island too. */
-  place(id: string, x: number, y: number, floor = Infinity) {
+  /** `floor` is the top of the nav and `ceiling` the bottom of the header: a sign that would run into either steps aside, since the nav names the island too. */
+  place(id: string, x: number, y: number, floor = Infinity, ceiling = 0) {
     const el = this.els.get(id);
     const size = this.sizes.get(id);
     if (!el || !size) return;
@@ -40,7 +40,7 @@ export class Labels {
     const onScreen = x >= 0 && x <= window.innerWidth;
     const left = onScreen ? Math.min(window.innerWidth - size.w - 4, Math.max(4, x - size.w / 2)) : x - size.w / 2;
     el.style.transform = `translate(${Math.round(left)}px, ${Math.round(y)}px)`;
-    el.classList.toggle('placed', y + size.h + 6 < floor);
+    el.classList.toggle('placed', y + size.h + 6 < floor && y > ceiling);
   }
 
   setHover(id: string | null) {
