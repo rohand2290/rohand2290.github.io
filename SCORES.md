@@ -60,3 +60,12 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 - Flaws: (1) lightning barely lights the sky: no hot core or falloff, and on phones the bolt lands behind the name with no cloud near it. (2) The upper bank (top right) breaks into lumpy columns with ragged bottoms and stray specks. (3) Lopsided: upper left is empty, so the storm has no ceiling. The near clouds on phones are smooth dough, with a pointed artifact at lower right of `lighthouse-phone` (570, 1520). Island undersides are close in value to storm clouds.
 - Next idea for this area: lightning as a local light inside the clouds, near white by the bolt and falling to dark silhouettes; a dark storm ceiling across the top that the bolt comes out of; more small heads on the near clouds on phones.
 - Before set `shots/r3`, accepted set `shots/r4` (all views).
+
+### Whole-site check after round 4: one artist? No, but close (6.5 of 10).
+
+- Unified: palette, lighting, terrain. Not unified: smooth toy forms, faceted low-poly and stepped blocks share the same frames.
+- Doesn't fit, worst first: (1) Campus hall, stair-stepped roofs and notched windows [area 5]. (2) Resume page, no display font or scene art [7]. (3) Yellow pond creatures, unreadable block stacks [6]. (4) Blossom tree, coarse balls on a square post [5]. (5) Chimney smoke, hard rocks [2]. (6) Clouds softer than the crisp islands [2]. (7) Arcade cabinets and Lab data props, plain boxes [5]. (8) Blotchy lamp pools, a stray light sliver and speckle on wet ground [3]. The player is large next to the hall.
+- Rule to adopt: lighthouse and cottage are the reference. Sloped planes or smooth curves, soft bevels, facets only on rock and terrain, no stair-stepping. Start with the Campus hall.
+- This critic's own area scores, for reference only (not blind pairs, so not counted toward "done"): 1: 7.5, 2: 6.5, 3: 7, 4: 6.5, 5: 7, 6: 7, 7: 6.5.
+- Nothing to reopen: every area is still open.
+- Next round: area 3 (6.0) is now the lowest, then 7 (6.2) and 5 (6.3). Next whole-site check is due after round 8.
