@@ -1,0 +1,524 @@
+import {
+  Color,
+  DepthTexture,
+  HalfFloatType,
+  LessEqualCompare,
+  LinearFilter,
+  Mesh,
+  NearestFilter,
+  NoBlending,
+  OrthographicCamera,
+  ShaderMaterial,
+  UnsignedIntType,
+  Vector2,
+  Vector3,
+  Vector4,
+  Matrix4,
+  WebGLRenderTarget,
+  type Object3D,
+  type Scene,
+  type Texture,
+  type WebGLRenderer,
+} from 'three';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { mix, palette, rosePine as rp } from '../palette';
+
+/**
+ * How the world is lit. One soft, cool key light casts shadows; the sky fills from above; each
+ * island has a handful of lamps; a faint back light picks out edges. Everything is computed in
+ * linear light and tone mapped at the very end (postfx.ts).
+ *
+ * The islands only move by bobbing, and shadows are looked up at the un-bobbed position, so the
+ * shadow map and the ground map (contact shade, surface heights) are drawn once at start-up.
+ */
+
+/** Most islands the float field supports (one vec4 uniform each). */
+export const MAX_ISLANDS = 6;
+/** Lamps per island. */
+export const LAMPS = 6;
+
+/** Palette hex to linear light. */
+export function lin(hex: string, k = 1): Color {
+  const c = new Color(hex);
+  return c.setRGB(Math.pow(c.r, 2.2) * k, Math.pow(c.g, 2.2) * k, Math.pow(c.b, 2.2) * k);
+}
+
+const vec4s = (n: number) => Array.from({ length: n }, () => new Vector4());
+
+/** Uniforms shared by every world material. */
+export const world = {
+  uTime: { value: 0 },
+  uFlash: { value: 0 },
+  /** Where the lightning is: x across the screen (0 to 1). */
+  uFlashX: { value: 0.5 },
+  uFlashColor: { value: lin(palette.flash) },
+  /** Per island: center x, center z, radius, current float offset. Radius 0 = unused slot. */
+  uIslands: { value: vec4s(MAX_ISLANDS) },
+  uTops: { value: new Array<number>(MAX_ISLANDS).fill(-1000) },
+  /** What things fade toward with distance. */
+  uHaze: { value: lin(rp.overlay) },
+  uKeyDir: { value: new Vector3(-0.42, 0.78, 0.5).normalize() },
+  uKey: { value: new Color() },
+  uSky: { value: new Color() },
+  uGround: { value: new Color() },
+  uRim: { value: new Color() },
+  uShadow: { value: null as Texture | null },
+  uShadowMat: { value: new Matrix4() },
+  /** r: surface height, g: tight contact shade, b: wide contact shade. */
+  uGroundMap: { value: null as Texture | null },
+  uGroundRect: { value: new Vector4() },
+  /** Lamps: xyz + reach, and linear color. */
+  uLampPos: { value: vec4s(MAX_ISLANDS * LAMPS) },
+  uLampColor: { value: Array.from({ length: MAX_ISLANDS * LAMPS }, () => new Color(0, 0, 0)) },
+  /** The painted sky, so rock can dissolve into it. */
+  uSkyTex: { value: null as Texture | null },
+  uRes: { value: new Vector2(1, 1) },
+  /** World units per device pixel. */
+  uPx: { value: 0.05 },
+  /** 0 dry to 1 soaked. */
+  uWet: { value: 1 },
+};
+
+/** Sets the key, fill and haze colors for the weather. */
+export function setMood(clear: boolean) {
+  const set = (u: { value: Color }, hex: string, k: number) => u.value.copy(lin(hex, k));
+  if (clear) {
+    set(world.uKey, mix(rp.rose, rp.text, 0.35), 1.35);
+    set(world.uSky, mix(rp.iris, rp.text, 0.4), 0.62);
+    set(world.uGround, rp.iris, 0.34);
+    set(world.uRim, rp.gold, 0.55);
+    set(world.uHaze, mix(rp.overlay, rp.iris, 0.2), 1);
+  } else {
+    set(world.uKey, mix(rp.text, rp.foam, 0.3), 1.12);
+    set(world.uSky, mix(rp.iris, rp.text, 0.45), 0.5);
+    set(world.uGround, mix(rp.iris, rp.pine, 0.4), 0.3);
+    set(world.uRim, mix(rp.foam, rp.text, 0.3), 0.5);
+    set(world.uHaze, mix(rp.overlay, rp.iris, 0.08), 1);
+  }
+}
+
+/**
+ * The islands' float. Anything at a world (x, z) moves with the island it sits on, and points
+ * between islands (the bridges) blend between them by inverse squared distance, so the planks
+ * stay attached at both ends. GLSL and CPU versions must match.
+ */
+export const BOB_GLSL = /* glsl */ `
+uniform vec4 uIslands[${MAX_ISLANDS}];
+float islandBob(vec2 p) {
+  float ws = 0.0;
+  float acc = 0.0;
+  for (int i = 0; i < ${MAX_ISLANDS}; i++) {
+    vec4 d = uIslands[i];
+    if (d.z <= 0.0) continue;
+    float dist = max(length(p - d.xy) - d.z * 0.5, 0.0);
+    float w = 1.0 / (dist * dist + 0.01);
+    ws += w;
+    acc += w * d.w;
+  }
+  return ws > 0.0 ? acc / ws : 0.0;
+}
+int nearestIsland(vec2 p) {
+  int best = 0;
+  float bd = 1e9;
+  for (int i = 0; i < ${MAX_ISLANDS}; i++) {
+    if (uIslands[i].z <= 0.0) continue;
+    float d = length(p - uIslands[i].xy) - uIslands[i].z;
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+`;
+
+/** CPU twin of `islandBob`, for things placed on the CPU (glow sprites, labels, picking). */
+export function islandBobAt(x: number, z: number): number {
+  let ws = 0;
+  let acc = 0;
+  for (const d of world.uIslands.value) {
+    if (d.z <= 0) continue;
+    const dist = Math.max(Math.hypot(x - d.x, z - d.y) - d.z * 0.5, 0);
+    const w = 1 / (dist * dist + 0.01);
+    ws += w;
+    acc += w * d.w;
+  }
+  return ws > 0 ? acc / ws : 0;
+}
+
+export const NOISE_GLSL = /* glsl */ `
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + 1.0), f.x), f.y);
+}
+`;
+
+const VERT = /* glsl */ `
+${BOB_GLSL}
+varying vec3 vPos;
+varying vec3 vNormal;
+varying vec3 vAlbedo;
+flat varying int vIsland;
+#ifdef TERRAIN
+attribute float aFade;
+varying float vFade;
+#endif
+#ifdef BOX
+varying vec3 vLocal;
+flat varying vec3 vSize;
+flat varying vec3 vAx;
+flat varying vec3 vAy;
+flat varying vec3 vAz;
+#endif
+uniform vec3 uColor;
+vec3 toLinear(vec3 c) { return pow(c, vec3(2.2)); }
+void main() {
+  mat4 m = modelMatrix;
+  #ifdef USE_INSTANCING
+  m = m * instanceMatrix;
+  #endif
+  vec4 wp = m * vec4(position, 1.0);
+  vec3 s2 = vec3(dot(m[0].xyz, m[0].xyz), dot(m[1].xyz, m[1].xyz), dot(m[2].xyz, m[2].xyz));
+  vNormal = normalize(mat3(m) * (normal / s2));
+  vPos = wp.xyz;
+  vIsland = nearestIsland(wp.xz);
+  vec3 c = uColor;
+  #ifdef USE_COLOR
+  c *= color;
+  #endif
+  #ifdef USE_INSTANCING_COLOR
+  c *= instanceColor.rgb;
+  #endif
+  vAlbedo = toLinear(c);
+  #ifdef TERRAIN
+  vFade = aFade;
+  #endif
+  #ifdef BOX
+  vLocal = position;
+  vSize = sqrt(s2);
+  vAx = m[0].xyz / vSize.x;
+  vAy = m[1].xyz / vSize.y;
+  vAz = m[2].xyz / vSize.z;
+  #endif
+  wp.y += islandBob(wp.xz);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
+
+const LIGHT_PARS = /* glsl */ `
+uniform float uTime;
+uniform float uFlash;
+uniform float uFlashX;
+uniform vec3 uFlashColor;
+uniform vec3 uHaze;
+uniform vec3 uKeyDir;
+uniform vec3 uKey;
+uniform vec3 uSky;
+uniform vec3 uGround;
+uniform vec3 uRim;
+uniform highp sampler2DShadow uShadow;
+uniform mat4 uShadowMat;
+uniform sampler2D uGroundMap;
+uniform vec4 uGroundRect;
+uniform float uTops[${MAX_ISLANDS}];
+uniform vec4 uLampPos[${MAX_ISLANDS * LAMPS}];
+uniform vec3 uLampColor[${MAX_ISLANDS * LAMPS}];
+uniform sampler2D uSkyTex;
+uniform vec2 uRes;
+uniform float uPx;
+uniform float uWet;
+const vec3 VIEW = vec3(0.57735);
+
+float keyShadow(vec3 p, vec3 n) {
+  vec3 q = (uShadowMat * vec4(p + n * 0.07, 1.0)).xyz;
+  if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) return 1.0;
+  // A soft kernel about a quarter of a world unit wide.
+  float r = uGroundRect.w * SOFT;
+  float s = 0.0;
+  for (int i = 0; i < TAPS; i++) {
+    float f = (float(i) + 0.5) / float(TAPS);
+    float a = float(i) * 2.39996;
+    s += texture(uShadow, vec3(q.xy + vec2(cos(a), sin(a)) * sqrt(f) * r, q.z - 0.0006));
+  }
+  return s / float(TAPS);
+}
+
+/** Contact shade: how boxed in a point is, from the ground map. h is height above the island top. */
+float contact(vec3 p, vec3 n, float h) {
+  vec4 g = texture2D(uGroundMap, (p.xz + n.xz * 0.16 - uGroundRect.xy) * uGroundRect.z);
+  float ground = 1.0 - smoothstep(0.05, 0.14, abs(h));
+  float low = h < -0.06 ? 0.0 : exp(-max(h, 0.0) * 2.4);
+  float flatShade = ground * (0.5 * g.g + 0.36 * g.b) + (1.0 - ground) * 0.12 * low;
+  float wallShade = low * (0.38 + 0.25 * g.b);
+  return 1.0 - clamp(mix(wallShade, flatShade, max(n.y, 0.0)), 0.0, 0.85);
+}
+
+/** All light arriving at a surface point, before its own color. */
+vec3 lightAt(vec3 p, vec3 n, int isl, float ao) {
+  float up = n.y * 0.5 + 0.5;
+  float key = max(dot(n, uKeyDir), 0.0);
+  vec3 l = mix(uGround, uSky, up) * ao;
+  if (key > 0.0) l += uKey * key * keyShadow(p, n) * mix(ao, 1.0, 0.5);
+  for (int i = 0; i < LAMP_COUNT; i++) {
+    vec4 lp = uLampPos[isl * ${LAMPS} + i];
+    if (lp.w <= 0.0) continue;
+    vec3 d = lp.xyz - p;
+    float q = dot(d, d) / (lp.w * lp.w);
+    if (q >= 1.0) continue;
+    float fall = (1.0 - q) * (1.0 - q) / (1.0 + 1.5 * q);
+    float ndl = clamp(dot(n, normalize(d)) * 0.7 + 0.3, 0.0, 1.0) * (0.6 + 0.4 * n.y);
+    l += uLampColor[isl * ${LAMPS} + i] * fall * ndl * mix(ao, 1.0, 0.4);
+  }
+  // Back light: only surfaces tipped away from the viewer catch it, so it draws edges.
+  l += uRim * max(dot(n, normalize(vec3(-0.75, 0.25, -0.6))), 0.0);
+  // Lightning comes from the side the bolt is on, and reaches the faces the key light misses.
+  if (uFlash > 0.001) {
+    vec3 fd = normalize(vec3(mix(-0.3, 1.0, uFlashX), 0.75, mix(1.0, -0.3, uFlashX)));
+    l += uFlashColor * uFlash * (0.35 + 1.9 * max(dot(n, fd), 0.0)) * mix(ao, 1.0, 0.3);
+  }
+  return l;
+}
+
+/** Air between the viewer and a point: farther islands and anything below the grass turn to haze. */
+vec3 air(vec3 c, vec3 p, float h) {
+  float far = smoothstep(12.0, -60.0, dot(p, VIEW)) * 0.42;
+  float low = smoothstep(-1.0, -7.0, h) * 0.5;
+  return mix(c, uHaze * (1.0 + uFlash * 2.0), max(far, low));
+}
+`;
+
+const FRAG = /* glsl */ `
+precision highp int;
+${LIGHT_PARS}
+${NOISE_GLSL}
+varying vec3 vPos;
+varying vec3 vNormal;
+varying vec3 vAlbedo;
+flat varying int vIsland;
+uniform float uGlow;
+#ifdef TERRAIN
+varying float vFade;
+#endif
+#ifdef BOX
+varying vec3 vLocal;
+flat varying vec3 vSize;
+flat varying vec3 vAx;
+flat varying vec3 vAy;
+flat varying vec3 vAz;
+/** Rounds the edges of a box in shading only: near an edge the normal leans over it. */
+vec3 bevel(vec3 n) {
+  vec3 w = min(vSize * 0.2, vec3(0.055));
+  vec3 d = (0.5 - abs(vLocal)) * vSize;
+  vec3 e = (1.0 - smoothstep(vec3(0.0), w, d)) * clamp(w / uPx - 0.5, 0.0, 1.0) * step(0.09, vSize);
+  vec3 s = sign(vLocal);
+  return normalize(n + (vAx * s.x * e.x + vAy * s.y * e.y + vAz * s.z * e.z) * 0.55);
+}
+#endif
+void main() {
+  vec3 n = normalize(vNormal);
+  #ifdef BOX
+  n = bevel(n);
+  #endif
+  float h = vPos.y - uTops[vIsland];
+  vec3 albedo = vAlbedo;
+  float ao = contact(vPos, n, h);
+  vec3 col = albedo * lightAt(vPos, n, vIsland, ao);
+  col += albedo * uGlow;
+  col = air(col, vPos, h);
+  #ifdef TERRAIN
+  // The undersides dissolve into the sky that is really behind them.
+  col = mix(col, texture2D(uSkyTex, gl_FragCoord.xy / uRes).rgb, vFade);
+  #endif
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+export interface LitOptions {
+  /** Single color for meshes without vertex or instance colors. */
+  color?: string;
+  vertexColors?: boolean;
+  /** Cube geometry: soften the edges. */
+  box?: boolean;
+  terrain?: boolean;
+  /** Light the surface gives off by itself, as a multiple of its color. */
+  glow?: number;
+}
+
+let phone = false;
+/** Phones take fewer shadow samples and lamps. Call before any material is made. */
+export function setLightingTier(isPhone: boolean) {
+  phone = isPhone;
+}
+
+/** The world's one surface material. */
+export function litMaterial(o: LitOptions = {}): ShaderMaterial {
+  const defines: Record<string, string> = {
+    TAPS: phone ? '5' : '12',
+    SOFT: '1.0',
+    LAMP_COUNT: phone ? '4' : String(LAMPS),
+  };
+  if (o.box) defines.BOX = '';
+  if (o.terrain) defines.TERRAIN = '';
+  return new ShaderMaterial({
+    vertexShader: VERT,
+    fragmentShader: FRAG,
+    defines,
+    uniforms: { ...world, uColor: { value: new Color(o.color ?? '#ffffff') }, uGlow: { value: o.glow ?? 0 } },
+    vertexColors: !!o.vertexColors,
+    // Alpha in the scene buffer means "not reflective"; opaque surfaces write it directly.
+    blending: NoBlending,
+  });
+}
+
+const EMISSIVE_FRAG = /* glsl */ `
+varying vec3 vAlbedo;
+varying vec3 vPos;
+uniform float uGlow;
+void main() { gl_FragColor = vec4(vAlbedo * uGlow, 1.0); }`;
+
+/** Lit windows, lamps and screens: brighter than white so they bloom. */
+export function emissiveMaterial(gain = 2.4): ShaderMaterial {
+  return new ShaderMaterial({
+    vertexShader: VERT,
+    fragmentShader: EMISSIVE_FRAG,
+    uniforms: { ...world, uColor: { value: new Color('#ffffff') }, uGlow: { value: gain } },
+    blending: NoBlending,
+  });
+}
+
+// ---------- Maps baked once ----------
+
+const heightMaterial = new ShaderMaterial({
+  vertexShader: /* glsl */ `
+varying float vY;
+void main() {
+  vec4 wp = vec4(position, 1.0);
+  #ifdef USE_INSTANCING
+  wp = instanceMatrix * wp;
+  #endif
+  wp = modelMatrix * wp;
+  vY = wp.y;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`,
+  fragmentShader: 'varying float vY; void main() { gl_FragColor = vec4(vY, 0.0, 0.0, 1.0); }',
+  blending: NoBlending,
+});
+
+const COMBINE = /* glsl */ `
+uniform sampler2D tAll;
+uniform sampler2D tProps;
+uniform vec4 uRect;
+uniform vec4 uIslands[${MAX_ISLANDS}];
+uniform float uTops[${MAX_ISLANDS}];
+varying vec2 vUv;
+/** The raw maps have +z down the image; this one has +z up. */
+float heightAt(sampler2D t, vec2 uv) { return texture2D(t, vec2(uv.x, 1.0 - uv.y)).r; }
+void main() {
+  vec2 p = uRect.xy + vUv / uRect.z;
+  float top = -1000.0, bd = 1e9;
+  for (int i = 0; i < ${MAX_ISLANDS}; i++) {
+    if (uIslands[i].z <= 0.0) continue;
+    float d = length(p - uIslands[i].xy) - uIslands[i].z;
+    if (d < bd) { bd = d; top = uTops[i]; }
+  }
+  float tight = 0.0, wide = 0.0;
+  for (int i = 0; i < 48; i++) {
+    float r = sqrt((float(i) + 0.5) / 48.0), a = float(i) * 2.39996;
+    vec2 o = vec2(cos(a), sin(a)) * r * uRect.z;
+    tight += smoothstep(0.06, 0.4, heightAt(tProps, vUv + o * 0.22) - top);
+    wide += smoothstep(0.1, 0.9, heightAt(tProps, vUv + o) - top);
+  }
+  gl_FragColor = vec4(heightAt(tAll, vUv), tight / 48.0, wide / 48.0, 1.0);
+}`;
+
+/**
+ * Draws the shadow map and the ground map. Call once, with only the static world in the scene.
+ * `terrain` is left out of the contact shade so the lawns don't darken themselves.
+ */
+export function bakeLighting(renderer: WebGLRenderer, scene: Scene, terrain: Object3D, isPhone: boolean) {
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const i of world.uIslands.value) {
+    if (i.z <= 0) continue;
+    x0 = Math.min(x0, i.x - i.z - 3); x1 = Math.max(x1, i.x + i.z + 3);
+    z0 = Math.min(z0, i.y - i.z - 3); z1 = Math.max(z1, i.y + i.z + 3);
+  }
+  const span = Math.max(x1 - x0, z1 - z0);
+  const previousTarget = renderer.getRenderTarget();
+  scene.overrideMaterial = heightMaterial;
+
+  // Ground map: straight down, +x to the right and +z toward the bottom of the image.
+  const half = span / 2;
+  const down = new OrthographicCamera(-half, half, half, -half, 0, 120);
+  down.position.set(x0 + half, 60, z0 + half);
+  down.up.set(0, 0, -1);
+  down.lookAt(x0 + half, 0, z0 + half);
+  const size = isPhone ? 768 : 1024;
+  const raw = () => new WebGLRenderTarget(size, size, { type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter });
+  const all = raw(), props = raw();
+  renderer.setClearColor(new Color(-1000, 0, 0), 1);
+  renderer.setRenderTarget(all);
+  renderer.clear();
+  renderer.render(scene, down);
+  terrain.visible = false;
+  renderer.setRenderTarget(props);
+  renderer.clear();
+  renderer.render(scene, down);
+  terrain.visible = true;
+
+  world.uGroundRect.value.set(x0, z0, 1 / span, 0);
+  const ground = new WebGLRenderTarget(size, size, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
+  const quad = new FullScreenQuad(new ShaderMaterial({
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: COMBINE,
+    uniforms: { tAll: { value: all.texture }, tProps: { value: props.texture }, uRect: world.uGroundRect, uIslands: world.uIslands, uTops: world.uTops },
+    blending: NoBlending,
+    depthTest: false,
+  }));
+  renderer.setRenderTarget(ground);
+  quad.render(renderer);
+  world.uGroundMap.value = ground.texture;
+
+  // Shadow map: from the key light, fitted to the islands.
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const sun = new OrthographicCamera(-1, 1, 1, -1, 1, 220);
+  sun.position.set(cx, 0, cz).addScaledVector(world.uKeyDir.value, 110);
+  sun.lookAt(cx, 0, cz);
+  sun.updateMatrixWorld();
+  const b = { l: Infinity, r: -Infinity, b: Infinity, t: -Infinity };
+  const v = new Vector3();
+  world.uIslands.value.forEach((i, k) => {
+    if (i.z <= 0) return;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [-3, 9]) {
+      v.set(i.x + sx * i.z, world.uTops.value[k] + y, i.y + sz * i.z).applyMatrix4(sun.matrixWorldInverse);
+      b.l = Math.min(b.l, v.x); b.r = Math.max(b.r, v.x); b.b = Math.min(b.b, v.y); b.t = Math.max(b.t, v.y);
+    }
+  });
+  sun.left = b.l; sun.right = b.r; sun.bottom = b.b; sun.top = b.t;
+  sun.updateProjectionMatrix();
+  const res = isPhone ? 2048 : 4096;
+  const shadow = new WebGLRenderTarget(res, res, { minFilter: NearestFilter, magFilter: NearestFilter });
+  shadow.depthTexture = new DepthTexture(res, res, UnsignedIntType);
+  shadow.depthTexture.compareFunction = LessEqualCompare;
+  shadow.depthTexture.minFilter = shadow.depthTexture.magFilter = LinearFilter;
+  renderer.setRenderTarget(shadow);
+  renderer.clear();
+  renderer.render(scene, sun);
+  world.uShadow.value = shadow.depthTexture;
+  world.uShadowMat.value
+    .makeTranslation(0.5, 0.5, 0.5)
+    .multiply(new Matrix4().makeScale(0.5, 0.5, 0.5))
+    .multiply(sun.projectionMatrix)
+    .multiply(sun.matrixWorldInverse);
+  // w: the shadow kernel's radius in shadow-map units.
+  world.uGroundRect.value.w = 0.17 / (b.r - b.l);
+
+  scene.overrideMaterial = null;
+  renderer.setRenderTarget(previousTarget);
+  renderer.setClearColor(0x000000, 1);
+  for (const t of [all, props]) t.dispose();
+  (quad.material as ShaderMaterial).dispose();
+  quad.dispose();
+}
+
+export const isMesh = (o: Object3D): o is Mesh => (o as Mesh).isMesh === true;

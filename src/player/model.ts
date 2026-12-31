@@ -1,6 +1,7 @@
-import { BoxGeometry, CircleGeometry, Group, Mesh, MeshBasicMaterial, Object3D } from 'three';
-import { rosePine, palette, SHADOW_FACTOR } from '../palette';
-import { injectBob, withBob, worldUniforms } from '../scene/voxels';
+import { CircleGeometry, Group, Mesh, MeshBasicMaterial, Object3D, type Material } from 'three';
+import { mix, rosePine, palette } from '../palette';
+import { lin, litMaterial } from '../scene/lighting';
+import { shapeGeometry, withBob } from '../scene/voxels';
 import type { Pose } from './animation';
 
 /**
@@ -12,7 +13,7 @@ import type { Pose } from './animation';
 export const characterColors = {
   coat: palette.warmLight,
   coatShade: rosePine.rose,
-  skin: palette.buttonPrimary,
+  skin: mix(rosePine.rose, rosePine.gold, 0.4),
   pants: palette.dirtShadow,
   boots: palette.bark,
   eyes: palette.ink,
@@ -21,48 +22,17 @@ export const characterColors = {
   handle: palette.bark,
 };
 
-const materials = new Map<string, MeshBasicMaterial>();
-const unitBox = new BoxGeometry(1, 1, 1);
+const materials = new Map<string, Material>();
 
-/**
- * Flat colour, shaded by which way each face points in the world (top and +z lit, +x in shadow,
- * same factors as the island voxels), so the shading stays right as the character turns.
- * Lightning lifts it like every other world material.
- */
-function charMaterial(color: string): MeshBasicMaterial {
+function charMaterial(color: string): Material {
   let m = materials.get(color);
-  if (m) return m;
-  m = new MeshBasicMaterial({ color });
-  m.onBeforeCompile = (shader) => {
-    shader.uniforms.uFlash = worldUniforms.uFlash;
-    shader.uniforms.uFlashColor = worldUniforms.uFlashColor;
-    injectBob(shader);
-    shader.vertexShader = shader.vertexShader
-      .replace('void main() {', 'varying vec3 vWN;\nvoid main() {')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWN = normalize(mat3(modelMatrix) * normal);');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', 'uniform float uFlash;\nuniform vec3 uFlashColor;\nvarying vec3 vWN;\nvoid main() {')
-      .replace(
-        'vec4 diffuseColor = vec4( diffuse, opacity );',
-        `vec4 diffuseColor = vec4( diffuse, opacity );
-  vec3 wn = normalize(vWN);
-  vec3 w2 = wn * wn;
-  float shade = w2.y * (wn.y > 0.0 ? 1.0 : 0.6) + w2.z * (wn.z > 0.0 ? 1.0 : 0.7) + w2.x * (wn.x > 0.0 ? ${SHADOW_FACTOR.toFixed(4)} : 0.7);
-  diffuseColor.rgb *= shade;`,
-      )
-      .replace(
-        '#include <dithering_fragment>',
-        '#include <dithering_fragment>\n  gl_FragColor.rgb = mix(gl_FragColor.rgb, uFlashColor, clamp(uFlash * 0.45, 0.0, 1.0));',
-      );
-  };
-  m.customProgramCacheKey = () => 'character';
-  materials.set(color, m);
+  if (!m) materials.set(color, (m = litMaterial({ color, box: true })));
   return m;
 }
 
 /** A box of size (sx, sy, sz) centred at (x, y, z) inside `parent`. */
 function box(parent: Object3D, color: string, x: number, y: number, z: number, sx: number, sy: number, sz: number): Mesh {
-  const mesh = new Mesh(unitBox, charMaterial(color));
+  const mesh = new Mesh(shapeGeometry('cube'), charMaterial(color));
   mesh.position.set(x, y, z);
   mesh.scale.set(sx, sy, sz);
   parent.add(mesh);
@@ -151,7 +121,7 @@ export class CharacterModel {
     // A soft contact shadow so the character sits on the grass.
     this.shadow = new Mesh(
       new CircleGeometry(0.46, 20),
-      withBob(new MeshBasicMaterial({ color: palette.ink, transparent: true, opacity: 0.22, depthWrite: false })),
+      withBob(new MeshBasicMaterial({ color: lin(palette.ink), transparent: true, opacity: 0.45, depthWrite: false })),
     );
     this.shadow.rotation.x = -Math.PI / 2;
     this.shadow.position.y = 0.025;

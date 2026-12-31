@@ -25,7 +25,7 @@ button, a { font: inherit; color: inherit; }
 }
 
 /* ---------- Layers ---------- */
-#sky, #world, #mist, #grade, #flash, #bolt { position: fixed; inset: 0; width: 100%; height: 100%; }
+#sky, #world, #flash { position: fixed; inset: 0; width: 100%; height: 100%; }
 #sky { z-index: 0; overflow: hidden; pointer-events: none; }
 #world {
   z-index: 1;
@@ -38,63 +38,16 @@ button, a { font: inherit; color: inherit; }
 #world.ready { opacity: 1; }
 #world.dragging { cursor: grabbing; }
 #world.hovering { cursor: pointer; }
-#mist { z-index: 2; overflow: hidden; pointer-events: none; }
-/* The last word on the picture, over sky and world alike: a vignette and a little film grain. */
-#grade {
-  z-index: 2;
-  pointer-events: none;
-  background: radial-gradient(ellipse 75% 75% at 50% 48%, transparent 45%, rgba(17, 15, 26, 0.55) 100%);
-}
-#grade::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--grain) 0 0 / 128px 128px;
-  opacity: 0.035;
-}
 #flash { z-index: 3; background: var(--flash); opacity: 0; pointer-events: none; }
 /* Skip walking and reduced-motion crossings: a short fade to the sky colour and back. */
 #fade { position: fixed; inset: 0; z-index: 3; background: var(--sky-storm); opacity: 0; pointer-events: none; }
-#bolt { z-index: 3; pointer-events: none; opacity: 0; }
 #app { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
 #app > *, #main > * { pointer-events: none; }
 #app button, #app a, #note, #panel, #panel-backdrop, #app .joystick { pointer-events: auto; }
 
-/* ---------- Sky: gradient, dithered cloud banks and mist ---------- */
-/* Two gradients crossfading, since gradients themselves can't transition. Both stay dark enough
-   at the edges that cream text keeps its 4.5:1 contrast. */
-#sky::before, #sky::after { content: ''; position: absolute; inset: 0; transition: opacity 1.2s ease; }
-#sky::before {
-  background: linear-gradient(180deg, var(--base) 0%, var(--surface) 26%, var(--overlay) 52%, #393351 76%, var(--overlay) 100%);
-}
-#sky::after {
-  background:
-    radial-gradient(ellipse 55% 42% at 50% 45%, #5a5274 0%, transparent 100%),
-    linear-gradient(180deg, var(--overlay) 0%, var(--sky-clear) 60%);
-  opacity: 0;
-}
-body.weather-clear #sky::before { opacity: 0; }
-body.weather-clear #sky::after { opacity: 1; }
-
-.cloud-layer {
-  position: absolute;
-  left: 0;
-  z-index: 1;
-  width: calc(100% + var(--tile));
-  height: var(--h);
-  background-repeat: repeat-x;
-  background-size: var(--tile) var(--h);
-  image-rendering: pixelated;
-  will-change: transform;
-  animation: cloud-scroll var(--dur) linear infinite;
-  transition: filter 1.2s ease;
-}
-/* The sea of cloud runs behind the hint text, so only the banks above it can lift far. */
-body.weather-clear .cloud-layer { filter: brightness(1.04); }
-body.weather-clear .cloud-layer.bank { filter: brightness(1.4); }
-@keyframes cloud-scroll {
-  to { transform: translate3d(calc(var(--tile) * -1), 0, 0); }
-}
+/* ---------- Sky ---------- */
+/* What shows until the canvas is up; the world then paints its own clouds over it. */
+#sky { background: linear-gradient(180deg, var(--base) 0%, var(--overlay) 55%, #393351 100%); }
 
 /* ---------- Header ---------- */
 .site-header {
@@ -438,7 +391,6 @@ body.weather-clear .cloud-layer.bank { filter: brightness(1.4); }
 
 /* ---------- Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .cloud-layer { animation: none !important; }
   .note, .panel { animation: none !important; }
-  #world, #sky::before, #sky::after, .cloud-layer, .label, body { transition: none !important; }
+  #world, .label, body { transition: none !important; }
 }

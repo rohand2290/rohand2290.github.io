@@ -87,7 +87,7 @@ async function capture({ view, opts, name, shot }) {
 }
 
 // A few pages at a time: quick, without starving any one of frames.
-await Promise.all(Array.from({ length: 4 }, async () => {
+await Promise.all(Array.from({ length: 8 }, async () => {
   while (jobs.length) await capture(jobs.shift());
 }));
 await browser.close();

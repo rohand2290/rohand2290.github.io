@@ -1,200 +1,155 @@
 import {
+  AdditiveBlending,
+  DepthTexture,
   HalfFloatType,
-  MeshBasicMaterial,
+  NoBlending,
   ShaderMaterial,
+  UnsignedIntType,
   Vector2,
   WebGLRenderTarget,
   type Camera,
-  type Material,
-  type Mesh,
-  type Object3D,
   type Scene,
+  type Texture,
   type WebGLRenderer,
 } from 'three';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { withBob } from './voxels';
+import { NOISE_GLSL, world } from './lighting';
 
 /**
- * Post-processing for the archipelago: a selective bloom on the things that glow (lit windows,
- * screens, the lighthouse lamp, the Grove's mushrooms) and a tilt-shift blur that keeps a band
- * of the screen sharp and softens the top and bottom, so the islands read as a miniature.
- *
- * The canvas is transparent over the CSS sky, so every pass keeps premultiplied alpha: bloom
- * adds light (and alpha) over the sky instead of painting a black backdrop.
+ * From the linear HDR scene to the screen: a restrained bloom (only what is brighter than a lit
+ * surface), a filmic curve that rolls off highlights without bleaching their hue, a miniature
+ * tilt-shift blur toward the top and bottom, a vignette and a little grain.
  */
 
-const VERT = /* glsl */ `
+const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+
+/** Half-size copy; the first one keeps only what is bright enough to glow. */
+const DOWN = /* glsl */ `
+uniform sampler2D tSrc;
+uniform vec2 uTexel;
+uniform float uFirst;
+varying vec2 vUv;
+vec3 tap(vec2 o) {
+  vec3 c = texture2D(tSrc, vUv + o * uTexel).rgb;
+  if (uFirst > 0.5) {
+    c = min(c, vec3(6.0));
+    float m = max(c.r, max(c.g, c.b));
+    c *= smoothstep(0.75, 1.5, m);
+  }
+  return c;
+}
+void main() {
+  vec3 c = tap(vec2(0.0)) * 0.25;
+  c += (tap(vec2(-1.0)) + tap(vec2(1.0)) + tap(vec2(1.0, -1.0)) + tap(vec2(-1.0, 1.0))) * 0.125;
+  c += (tap(vec2(2.0, 0.0)) + tap(vec2(-2.0, 0.0)) + tap(vec2(0.0, 2.0)) + tap(vec2(0.0, -2.0))) * 0.0625;
+  gl_FragColor = vec4(c, 1.0);
+}`;
+
+const UP = /* glsl */ `
+uniform sampler2D tSrc;
+uniform vec2 uTexel;
+uniform float uGain;
 varying vec2 vUv;
 void main() {
-  vUv = uv;
-  gl_Position = vec4(position.xy, 0.0, 1.0);
+  vec3 c = vec3(0.0);
+  for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
+    float w = (2.0 - abs(float(x))) * (2.0 - abs(float(y))) / 16.0;
+    c += texture2D(tSrc, vUv + vec2(float(x), float(y)) * uTexel).rgb * w;
+  }
+  gl_FragColor = vec4(c * uGain, 1.0);
 }`;
 
-// Tilt-shift: 9-tap gaussian along one axis, its spread growing with distance from the focus line.
-const BLUR_COMMON = /* glsl */ `
-uniform vec2 uTexel;
-uniform vec2 uDir;
-uniform float uFocus;
-uniform float uBand;
-uniform float uRamp;
-uniform float uMaxPx;
-varying vec2 vUv;
-const float W0 = 0.2270, W1 = 0.1945, W2 = 0.1216, W3 = 0.0540, W4 = 0.0162;
-float spread() {
-  return smoothstep(uBand, uBand + uRamp, abs(vUv.y - uFocus)) * uMaxPx * 0.25;
-}
-vec4 blur(vec2 uv, float s) {
-  vec2 d = uDir * uTexel * s;
-  vec4 c = SRC(uv) * W0;
-  c += (SRC(uv + d) + SRC(uv - d)) * W1;
-  c += (SRC(uv + 2.0 * d) + SRC(uv - 2.0 * d)) * W2;
-  c += (SRC(uv + 3.0 * d) + SRC(uv - 3.0 * d)) * W3;
-  c += (SRC(uv + 4.0 * d) + SRC(uv - 4.0 * d)) * W4;
-  return c;
-}`;
-
-/** First pass: scene + bloom, blurred horizontally. */
-const COMPOSITE_H = /* glsl */ `
+const FINAL = /* glsl */ `
 uniform sampler2D tScene;
 uniform sampler2D tBloom;
+uniform sampler2D uSkyTex;
 uniform float uBloom;
-vec4 composite(vec2 uv) {
-  vec4 s = texture2D(tScene, uv);
-  vec3 b = texture2D(tBloom, uv).rgb * uBloom;
-  return vec4(s.rgb + b, clamp(s.a + max(b.r, max(b.g, b.b)), 0.0, 1.0));
+uniform vec2 uTexel;
+uniform float uFocus;
+uniform float uMaxPx;
+uniform float uSeed;
+uniform float uAspect;
+varying vec2 vUv;
+${NOISE_GLSL}
+vec3 filmic(vec3 c) {
+  // A soft shoulder from 0.6 up. Half of it is applied to brightness alone, which keeps gold gold.
+  const float A = 0.6;
+  float m = max(max(c.r, c.g), max(c.b, 1e-4));
+  float t = m < A ? m : A + (1.0 - A) * (1.0 - exp(-(m - A) / (1.0 - A)));
+  vec3 hue = c * (t / m);
+  vec3 each = mix(c, A + (1.0 - A) * (1.0 - exp(-(c - A) / (1.0 - A))), step(A, c));
+  return mix(hue, each, 0.45);
 }
-#define SRC composite
-${BLUR_COMMON}
 void main() {
-  float s = spread();
-  gl_FragColor = s < 0.02 ? composite(vUv) : blur(vUv, s);
+  vec3 c = texture2D(tScene, vUv).rgb;
+  float s = smoothstep(0.24, 0.56, abs(vUv.y - uFocus)) * uMaxPx;
+  if (s > 0.3) {
+    for (int i = 1; i < 13; i++) {
+      float a = float(i) * 2.39996;
+      c += min(texture2D(tScene, vUv + vec2(cos(a), sin(a)) * sqrt(float(i) / 12.0) * s * uTexel).rgb, vec3(4.0));
+    }
+    c /= 13.0;
+  }
+  c += texture2D(tBloom, vUv).rgb * uBloom;
+  // Thin mist in front of everything, from the sky pass.
+  vec4 sky = texture2D(uSkyTex, vUv);
+  c = mix(c, sky.rgb * 1.5, sky.a * 0.28);
+  vec2 v = (vUv - vec2(0.5, 0.52)) * vec2(mix(1.0, uAspect, 0.35), 1.0);
+  c *= mix(1.0, 0.55, smoothstep(0.35, 0.95, length(v) * 1.25));
+  c = pow(filmic(c), vec3(1.0 / 2.2));
+  // A touch more contrast around the middle, then grain, which also hides banding in the sky.
+  c = mix(c, c * c * (3.0 - 2.0 * c), 0.16);
+  c += (hash21(gl_FragCoord.xy + uSeed) - 0.5) * 0.022;
+  gl_FragColor = vec4(c, 1.0);
 }`;
 
-/**
- * Final color grade, on straight (un-premultiplied) color: a soft contrast curve, then cool
- * shadows and warm highlights. The vignette and grain live in a CSS layer so they cover the sky too.
- */
-const GRADE = /* glsl */ `
-vec4 grade(vec4 c) {
-  if (c.a < 0.004) return c;
-  vec3 col = clamp(c.rgb / c.a, 0.0, 1.0);
-  col = mix(col, col * col * (3.0 - 2.0 * col), 0.3);
-  float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-  col += mix(vec3(-0.014, 0.004, 0.024), vec3(0.03, 0.012, -0.022), smoothstep(0.12, 0.7, luma));
-  return vec4(clamp(col, 0.0, 1.0) * c.a, c.a);
-}`;
-
-/** Second pass: the vertical half of the blur and the grade, straight to the canvas. */
-const BLUR_V = /* glsl */ `
-uniform sampler2D tScene;
-vec4 sampleIt(vec2 uv) { return texture2D(tScene, uv); }
-#define SRC sampleIt
-${BLUR_COMMON}
-${GRADE}
-void main() {
-  float s = spread();
-  gl_FragColor = grade(s < 0.02 ? sampleIt(vUv) : blur(vUv, s));
-}`;
-
-export interface PostFxOptions {
-  /** Meshes that bloom, and how strongly (1 = full color). */
-  bloom: [Mesh, number][];
-  isPhone: boolean;
-}
+const LEVELS = 5;
 
 export class PostFx {
+  /** Off: no bloom or tilt-shift. */
   enabled = true;
   /** Tilt-shift focus line, as a fraction of the screen height from the top. */
   private focus = 0.5;
   private focusTarget = 0.5;
 
-  private readonly sceneRT: WebGLRenderTarget;
-  private readonly bloomSrcRT: WebGLRenderTarget;
-  private readonly blurRT: WebGLRenderTarget;
-  private readonly bloomPass: UnrealBloomPass;
-  private readonly hMat: ShaderMaterial;
-  private readonly vMat: ShaderMaterial;
+  readonly sceneRT: WebGLRenderTarget;
+  private readonly mips: WebGLRenderTarget[] = [];
+  private readonly down: ShaderMaterial;
+  private readonly up: ShaderMaterial;
+  private readonly final: ShaderMaterial;
   private readonly quad = new FullScreenQuad();
-  // Stand-ins for the bloom render. They float with the islands so they line up with the real scene.
-  private readonly black = withBob(new MeshBasicMaterial({ color: 0x000000 }), 'bloom-black');
-  private readonly bloomMaterials = new Map<Object3D, Material>();
-  private readonly swapped: [Mesh, Material | Material[]][] = [];
-  private readonly hidden: Object3D[] = [];
-  private readonly size = new Vector2();
 
-  constructor(
-    private readonly renderer: WebGLRenderer,
-    opts: PostFxOptions,
-  ) {
-    const msaa = renderer.getPixelRatio() < 2 ? 4 : 0;
-    this.sceneRT = new WebGLRenderTarget(1, 1, { samples: msaa });
-    this.bloomSrcRT = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
-    this.blurRT = new WebGLRenderTarget(1, 1, { depthBuffer: false });
-    // strength, radius, threshold: a soft, wide glow that only catches the bright emissive colors.
-    this.bloomPass = new UnrealBloomPass(new Vector2(256, 256), 0.85, 0.6, 0.18);
-
-    for (const [mesh, k] of opts.bloom) {
-      const base = mesh.material as MeshBasicMaterial;
-      this.bloomMaterials.set(
-        mesh,
-        k >= 1 ? base : withBob(new MeshBasicMaterial({ vertexColors: true, color: base.color.clone().multiplyScalar(k) }), 'bloom-dim'),
-      );
-    }
-
-    const common = {
+  constructor(private readonly renderer: WebGLRenderer, private readonly isPhone: boolean) {
+    this.sceneRT = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: renderer.getPixelRatio() < 1.8 ? 4 : 0 });
+    this.sceneRT.depthTexture = new DepthTexture(1, 1, UnsignedIntType);
+    for (let i = 0; i < LEVELS; i++) this.mips.push(new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false }));
+    const pass = (fragmentShader: string, uniforms: ShaderMaterial['uniforms'], blending: typeof NoBlending | typeof AdditiveBlending = NoBlending) =>
+      new ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, blending, depthTest: false, depthWrite: false });
+    this.down = pass(DOWN, { tSrc: { value: null }, uTexel: { value: new Vector2() }, uFirst: { value: 0 } });
+    this.up = pass(UP, { tSrc: { value: null }, uTexel: { value: new Vector2() }, uGain: { value: 1 } }, AdditiveBlending);
+    this.final = pass(FINAL, {
+      tScene: { value: this.sceneRT.texture },
+      tBloom: { value: this.mips[0].texture },
+      uSkyTex: world.uSkyTex,
+      uBloom: { value: 0.3 },
       uTexel: { value: new Vector2() },
       uFocus: { value: 0.5 },
-      // Sharp within ±band of the focus line, fully soft after another `ramp`.
-      uBand: { value: opts.isPhone ? 0.26 : 0.2 },
-      uRamp: { value: 0.32 },
       uMaxPx: { value: 0 },
-    };
-    this.hMat = new ShaderMaterial({
-      vertexShader: VERT,
-      fragmentShader: COMPOSITE_H,
-      uniforms: {
-        ...structuredClone(common),
-        uTexel: { value: new Vector2() },
-        uDir: { value: new Vector2(1, 0) },
-        tScene: { value: this.sceneRT.texture },
-        tBloom: { value: null },
-        uBloom: { value: 1.0 },
-      },
-      depthTest: false,
-      depthWrite: false,
-    });
-    this.vMat = new ShaderMaterial({
-      vertexShader: VERT,
-      fragmentShader: BLUR_V,
-      uniforms: {
-        ...structuredClone(common),
-        uTexel: { value: new Vector2() },
-        uDir: { value: new Vector2(0, 1) },
-        tScene: { value: this.blurRT.texture },
-      },
-      depthTest: false,
-      depthWrite: false,
+      uSeed: { value: 0 },
+      uAspect: { value: 1 },
     });
   }
 
   setSize(w: number, h: number) {
     const dpr = this.renderer.getPixelRatio();
-    const W = Math.max(1, Math.round(w * dpr));
-    const H = Math.max(1, Math.round(h * dpr));
-    this.size.set(W, H);
+    const W = Math.max(1, Math.floor(w * dpr));
+    const H = Math.max(1, Math.floor(h * dpr));
     this.sceneRT.setSize(W, H);
-    this.blurRT.setSize(W, H);
-    const bw = Math.max(1, Math.round(W / 2));
-    const bh = Math.max(1, Math.round(H / 2));
-    this.bloomSrcRT.setSize(bw, bh);
-    this.bloomPass.setSize(bw, bh);
-    // Up to ~3 CSS px of blur at the very top and bottom edges.
-    const maxPx = 3 * dpr;
-    for (const m of [this.hMat, this.vMat]) {
-      m.uniforms.uTexel.value.set(1 / W, 1 / H);
-      m.uniforms.uMaxPx.value = maxPx;
-    }
+    // Bloom works at half CSS resolution whatever the screen density, so its reach stays the same.
+    this.mips.forEach((m, i) => m.setSize(Math.max(1, Math.round(w / 2 ** (i + 1))), Math.max(1, Math.round(h / 2 ** (i + 1)))));
+    this.final.uniforms.uTexel.value.set(1 / W, 1 / H);
+    this.final.uniforms.uAspect.value = w / h;
+    world.uRes.value.set(W, H);
   }
 
   /** Where the eye is: the tilt-shift band eases toward this screen height (0 top, 1 bottom). */
@@ -211,76 +166,44 @@ export class PostFx {
     return true;
   }
 
-  render(scene: Scene, camera: Camera) {
-    const r = this.renderer;
-    if (!this.enabled) {
-      r.setRenderTarget(null);
-      r.render(scene, camera);
-      return;
-    }
+  private pass(m: ShaderMaterial, target: WebGLRenderTarget | null) {
+    this.quad.material = m;
+    this.renderer.setRenderTarget(target);
+    this.quad.render(this.renderer);
+  }
 
-    // 1. The scene as usual, into a buffer.
+  render(scene: Scene, camera: Camera, still: boolean) {
+    const r = this.renderer;
     r.setRenderTarget(this.sceneRT);
     r.clear();
     r.render(scene, camera);
 
-    // 2. Bloom source: glowing meshes in color, every other opaque mesh black (so it still hides
-    //    the glow behind it), sprites, rain and other transparent things left out.
-    this.prepareBloomScene(scene);
-    r.setRenderTarget(this.bloomSrcRT);
-    r.clear();
-    r.render(scene, camera);
-    this.restoreScene();
-    this.bloomPass.render(r, this.bloomSrcRT, this.bloomSrcRT, 0, false);
-    // The pass leaves the bloom on its own (without the source) in its first horizontal target.
-    const bloomTex = (this.bloomPass as unknown as { renderTargetsHorizontal: WebGLRenderTarget[] }).renderTargetsHorizontal[0].texture;
-
-    // 3. Composite + horizontal tilt-shift, then vertical tilt-shift to the canvas.
-    const uvFocus = 1 - this.focus;
-    this.hMat.uniforms.tBloom.value = bloomTex;
-    this.hMat.uniforms.uFocus.value = uvFocus;
-    this.vMat.uniforms.uFocus.value = uvFocus;
-    this.quad.material = this.hMat;
-    r.setRenderTarget(this.blurRT);
-    r.clear();
-    this.quad.render(r);
-    this.quad.material = this.vMat;
-    r.setRenderTarget(null);
-    r.clear();
-    this.quad.render(r);
-  }
-
-  private prepareBloomScene(scene: Scene) {
-    scene.traverseVisible((o) => {
-      const glow = this.bloomMaterials.get(o);
-      const mesh = o as Mesh;
-      if (glow) {
-        this.swapped.push([mesh, mesh.material]);
-        mesh.material = glow;
-        return;
+    r.autoClear = false;
+    if (this.enabled) {
+      let src: Texture = this.sceneRT.texture;
+      this.mips.forEach((m, i) => {
+        const u = this.down.uniforms;
+        u.tSrc.value = src;
+        u.uFirst.value = i === 0 ? 1 : 0;
+        u.uTexel.value.set(0.5 / m.width, 0.5 / m.height);
+        this.pass(this.down, m);
+        src = m.texture;
+      });
+      for (let i = LEVELS - 1; i > 0; i--) {
+        const u = this.up.uniforms;
+        u.tSrc.value = this.mips[i].texture;
+        u.uTexel.value.set(1 / this.mips[i].width, 1 / this.mips[i].height);
+        u.uGain.value = 0.8;
+        this.pass(this.up, this.mips[i - 1]);
       }
-      if (!mesh.isMesh) {
-        if ((o as { isSprite?: boolean }).isSprite || (o as { isPoints?: boolean }).isPoints || (o as { isLine?: boolean }).isLine) {
-          o.visible = false;
-          this.hidden.push(o);
-        }
-        return;
-      }
-      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      if (mats.some((m) => m.transparent)) {
-        o.visible = false;
-        this.hidden.push(o);
-      } else {
-        this.swapped.push([mesh, mesh.material]);
-        mesh.material = this.black;
-      }
-    });
-  }
-
-  private restoreScene() {
-    for (const [mesh, mat] of this.swapped) mesh.material = mat;
-    for (const o of this.hidden) o.visible = true;
-    this.swapped.length = 0;
-    this.hidden.length = 0;
+    }
+    const u = this.final.uniforms;
+    u.uBloom.value = this.enabled ? 0.3 : 0;
+    // Phones skip the blur: the screen is small, and it is the costliest part of this pass.
+    u.uMaxPx.value = this.enabled && !this.isPhone ? 2.2 * r.getPixelRatio() : 0;
+    u.uFocus.value = 1 - this.focus;
+    u.uSeed.value = still ? 0 : (world.uTime.value * 61) % 97;
+    this.pass(this.final, null);
+    r.autoClear = true;
   }
 }

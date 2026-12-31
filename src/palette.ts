@@ -21,12 +21,13 @@ export function mix(a: string, b: string, t: number): string {
 
 // The world's value plan, dark to light: sky, rock, grass, props, water highlights, lamps.
 const rock = mix(rp.highlightHigh, rp.muted, 0.45);
-const grass = mix(mix(rp.pine, rp.muted, 0.38), rp.overlay, 0.14);
+// Pine leaning a little green and dulled, so lawns never read as water (which stays pine and foam).
+const grass = mix('#39757a', rp.muted, 0.24);
 
 export const palette = {
   skyStorm: rp.overlay, cloudNear: rp.highlightMed, cloudFar: rp.surface,
   rain: mix(rp.subtle, rp.foam, 0.4), flash: mix(rp.text, rp.foam, 0.25),
-  grassWet: grass, grassSpeck: mix(rp.pine, rp.foam, 0.28),
+  grassWet: grass, grassSpeck: mix(grass, rp.foam, 0.3),
   dirtLit: rock, dirtShadow: rp.highlightMed,
   bark: rp.overlay, ropePlank: mix(rp.rose, rp.subtle, 0.35), brick: rp.love,
   puddle: rp.pine, warmLight: rp.gold, crtScreen: rp.foam,
@@ -85,12 +86,12 @@ export const propColors = {
   catEye: rp.base,
   catNose: rp.love,
   // The Grove's glowing mushrooms: iris caps stepping toward rose-white crowns, foam gills and threads.
-  shroomBrim: mix(rp.iris, rp.muted, 0.42),
-  shroomCap: mix(rp.iris, rp.muted, 0.15),
-  shroomCrown: mix(rp.iris, rp.text, 0.45),
+  shroomBrim: mix(rp.iris, rp.highlightHigh, 0.62),
+  shroomCap: mix(rp.iris, rp.muted, 0.42),
+  shroomCrown: mix(rp.iris, rp.rose, 0.3),
   shroomGill: rp.foam,
-  shroomStem: mix(rp.subtle, rp.text, 0.35),
-  shroomFoot: mix(rp.subtle, rp.text, 0.55),
+  shroomStem: mix(rp.subtle, rp.rose, 0.25),
+  shroomFoot: mix(rp.subtle, rp.muted, 0.4),
   shroomSpot: rp.text,
   shroomGlow: rp.iris,
   mycelium: rp.foam,
@@ -104,6 +105,3 @@ export const propColors = {
   chimney: rp.highlightHigh,
   stone: rp.muted,
 };
-
-/** Right-face multiplier, so every voxel shades exactly like the island cliffs. */
-export const SHADOW_FACTOR = 0.66;

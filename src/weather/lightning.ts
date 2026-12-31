@@ -1,4 +1,3 @@
-import { rosePine } from '../palette';
 import type { ScreenRect } from '../scene/camera';
 
 /** Overlay opacity over time (ms): two quick beats, then a 300ms fade. */
@@ -28,6 +27,8 @@ function pulseAt(ms: number): number {
 export interface LightningHooks {
   /** Raise the world's ambient light (0–1). */
   setWorldFlash(v: number): void;
+  /** Where the next bolt runs, in CSS px. */
+  setBolt(points: [number, number][]): void;
   /** Rectangles the bolt must not cross (the open note, the panel). */
   avoidRects(): ScreenRect[];
   thunder(): void;
@@ -41,7 +42,6 @@ export class Lightning {
 
   constructor(
     private readonly overlay: HTMLElement,
-    private readonly bolt: SVGSVGElement,
     private readonly hooks: LightningHooks,
   ) {}
 
@@ -80,9 +80,9 @@ export class Lightning {
     const step = () => {
       const ms = performance.now() - start;
       const v = ms >= PULSE_MS ? 0 : pulseAt(ms);
-      this.overlay.style.opacity = String(v);
+      // The world lights itself; this only lifts the page a touch with it.
+      this.overlay.style.opacity = String(v * 0.1);
       this.hooks.setWorldFlash(v);
-      this.bolt.style.opacity = ms < PULSE_MS - 120 ? '1' : String(Math.max(0, (PULSE_MS - ms) / 120));
       if (ms < PULSE_MS) requestAnimationFrame(step);
       else this.clear();
     };
@@ -92,7 +92,6 @@ export class Lightning {
 
   private clear() {
     this.overlay.style.opacity = '0';
-    this.bolt.style.opacity = '0';
     this.hooks.setWorldFlash(0);
   }
 
@@ -120,11 +119,6 @@ export class Lightning {
       if (!hits) break;
       if (attempt === 29) points = [];
     }
-    this.bolt.setAttribute('viewBox', `0 0 ${w} ${h}`);
-    const d = points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
-    this.bolt.innerHTML = d
-      ? `<polyline points="${d}" fill="none" stroke="${rosePine.iris}" stroke-width="9" stroke-linejoin="miter" stroke-linecap="square"/>
-         <polyline points="${d}" fill="none" stroke="${rosePine.text}" stroke-width="4" stroke-linejoin="miter" stroke-linecap="square"/>`
-      : '';
+    this.hooks.setBolt(points);
   }
 }

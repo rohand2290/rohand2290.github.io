@@ -128,7 +128,11 @@ function brickBuilding(ctx: PropContext, p: Vector3) {
     solid.beam(new Vector3(X(tx), y0 + towerH + 0.59, Z(tz)), new Vector3(X(tx), y0 + towerH + 0.8, Z(tz)), 0.05, roof);
   }
 
-  lights.addGlow(ctx.islandId, new Vector3(p.x, p.y + 1.2, p.z + 1.2), 10, palette.warmLight, 0.4, { ground: p.y, halo: 0.18 });
+  // Light spilling from the lit upper windows of each wing, the porch and the apse.
+  for (const [x, y, z, reach, k] of [[-2.05, 1.0, 1.7, 4.4, 1.7], [1.8, 1.0, 1.7, 4.2, 1.6], [0, 0.8, 2.2, 3.2, 1.1], [3.9, 1.0, -0.4, 3.6, 1.6]] as const) {
+    lights.addLamp(ctx.islandId, new Vector3(X(x), y0 + y, Z(z)), reach, palette.warmLight, k);
+  }
+  lights.addHalo(ctx.islandId, new Vector3(p.x, p.y + 1.2, p.z + 1.2), 7, palette.warmLight, 0.07);
 }
 
 /**
@@ -224,8 +228,9 @@ function labBuilding(ctx: PropContext, p: Vector3) {
     lights.addSmokeSource(new Vector3(sx, y0 + capY + 0.4, tcz));
   }
 
-  lights.addGlow(ctx.islandId, new Vector3(hx1 + 0.6, y0 + 0.8, p.z + 0.5), 7, palette.warmLight, 0.32, { ground: p.y, halo: 0.14 });
-  lights.addGlow(ctx.islandId, new Vector3(tcx + 0.25, y0 + 0.6, porchZ + 0.3), 3.5, palette.warmLight, 0.25, { ground: p.y, halo: 0.08 });
+  lights.addLamp(ctx.islandId, new Vector3(hx1 + 0.75, y0 + 0.85, p.z + 0.55), 4.6, palette.warmLight, 2.2);
+  lights.addLamp(ctx.islandId, new Vector3(tcx + 0.25, y0 + 0.7, porchZ + 0.15), 3, palette.warmLight, 1.6);
+  lights.addHalo(ctx.islandId, new Vector3(hx1 + 0.6, y0 + 0.8, p.z + 0.5), 5, palette.warmLight, 0.07);
 }
 
 function tree(ctx: PropContext, p: Vector3, spec: PropSpec) {
@@ -259,7 +264,8 @@ function helix(ctx: PropContext, p: Vector3) {
     }
   }
   solid.standing(p.x, p.y, p.z, 0.9, 0.25, 0.9, propColors.roof);
-  lights.addGlow(ctx.islandId, new Vector3(p.x, p.y + 2.4, p.z), 5, palette.warmLight, 0.14, { halo: 0.14 });
+  lights.addLamp(ctx.islandId, new Vector3(p.x, p.y + 1.3, p.z), 4, palette.warmLight, 1.6);
+  lights.addHalo(ctx.islandId, new Vector3(p.x, p.y + 2.4, p.z), 5, palette.warmLight, 0.08);
 }
 
 /** Small deterministic RNG so the Grove's spots and spores land in the same place on every load. */
@@ -277,7 +283,7 @@ const SHROOM_UP = new Vector3(0, 1, 0);
 
 /**
  * Builds boxes in a mushroom's own frame (origin at the foot, +y up the stem), so a whole mushroom
- * can lean as one piece. Octagons are four boxes, two of them turned 45°, like `VoxelBatch.octagon`.
+ * can lean as one piece.
  */
 class ShroomFrame {
   private readonly turn = new Quaternion();
@@ -291,12 +297,7 @@ class ShroomFrame {
 
   /** Regular octagon slab W across the flats, h tall, bottom at y (local). */
   octagon(batch: VoxelBatch, y: number, W: number, h: number, color: string) {
-    const a = W * (Math.SQRT2 - 1);
-    const yc = y + h / 2;
-    this.box(batch, 0, yc, 0, W, h, a, color);
-    this.box(batch, 0, yc, 0, a, h, W, color);
-    this.box(batch, 0, yc, 0, W, h, a, color, Math.PI / 4);
-    this.box(batch, 0, yc, 0, W, h, a, color, -Math.PI / 4);
+    this.box(batch.of('octagon'), 0, y + h / 2, 0, W, h, W, color);
   }
 
   point(x: number, y: number, z: number) {
@@ -341,7 +342,7 @@ function shroom(ctx: PropContext, x: number, y: number, z: number, h: number, ca
     let w = neck + (foot - neck) * Math.pow(1 - u, 2.4);
     if (u > 0.86) w += (u - 0.86) * capW * 0.55;
     const col = u < 0.3 ? propColors.shroomFoot : propColors.shroomStem;
-    f.octagon(solid, i * sh, w, sh + 0.005, col);
+    f.octagon(solid, i * sh, w, sh, col);
   }
   // The foot swells out just above the grass.
   f.octagon(solid, 0, foot * 1.12, Math.min(0.18, h * 0.08), propColors.shroomFoot);
@@ -377,8 +378,9 @@ function shroom(ctx: PropContext, x: number, y: number, z: number, h: number, ca
   }
 
   if (opts.glow !== false) {
-    lights.addGlow(ctx.islandId, f.point(0, yc - 0.1, 0), capW * 2.4 + 1, propColors.shroomGlow, 0.1, { overlay: true });
-    lights.addGlow(ctx.islandId, new Vector3(x, y, z), capW * 2.2, propColors.shroomGlow, 0.13, { ground: y, halo: 0 });
+    // The glow lives under the cap, so it lights the stem and the grass around the foot.
+    lights.addLamp(ctx.islandId, f.point(0, yc * 0.72, 0), capW * 1.7 + 1, propColors.shroomGlow, 1.5);
+    lights.addHalo(ctx.islandId, f.point(0, yc - 0.1, 0), capW * 2.4 + 1, propColors.shroomGlow, 0.05, true);
   }
 }
 
@@ -470,7 +472,6 @@ function graphSculpture(ctx: PropContext, p: Vector3) {
     const idx = emissive.box(n.pos.x + Math.cos(a) * r, p.y + 0.6 + rand() * (h + 1.4), n.pos.z + Math.sin(a) * r, d, d, d, propColors.spore);
     lights.addTwinkle(idx, propColors.spore, k * 3.7);
   }
-  lights.addGlow(ctx.islandId, new Vector3(p.x - 1, p.y, p.z), 15, propColors.shroomGlow, 0.08, { ground: p.y, halo: 0 });
 }
 
 /** A standalone glowing mushroom (Grove decoration). */
@@ -556,7 +557,8 @@ function arcadeCabinet(ctx: PropContext, p: Vector3, spec: PropSpec) {
   sides(yHood, y0 + h, zf - d * 0.14);
   slab(p.x, w - 2 * t, yHood, y0 + h, zf - d * 0.14, cabinetSide);
 
-  lights.addGlow(ctx.islandId, new Vector3(p.x, sy, zf + 0.5), 6, color, 0.32, { ground: p.y, halo: 0.12 });
+  lights.addLamp(ctx.islandId, new Vector3(p.x, sy - 0.2, zf + 0.55), h > 3 ? 4.6 : 3.8, color, 1.9);
+  lights.addHalo(ctx.islandId, new Vector3(p.x, sy, zf + 0.5), 4.5, color, 0.07);
 }
 
 function octagon(batch: VoxelBatch, x: number, y: number, z: number, W: number, h: number, color: string) {
@@ -644,7 +646,8 @@ function lighthouse(ctx: PropContext, p: Vector3) {
 
   const lamp = new Vector3(p.x, p.y + glassY + glassH / 2, p.z);
   lights.addBeam(lamp);
-  lights.addGlow(ctx.islandId, lamp, 6, palette.warmLight, 0.4, { overlay: true });
+  lights.addLamp(ctx.islandId, new Vector3(p.x, p.y + plinth + 0.6, p.z + 2.1), 4.6, palette.warmLight, 1.5);
+  lights.addHalo(ctx.islandId, lamp, 6, palette.warmLight, 0.22, true);
 }
 
 /** Each island's signpost: a mauve post with a paper board, written on in little ink strokes. */
@@ -666,7 +669,7 @@ function terminal(ctx: PropContext, p: Vector3) {
   const idx = emissive.box(p.x, p.y + 0.95, p.z + 0.41, 0.6, 0.38, 0.04, palette.crtScreen);
   lights.addScreen(idx, palette.crtScreen);
   emissive.box(p.x + 0.3, p.y + 1.45, p.z + 0.21, 0.1, 0.1, 0.03, palette.warmLight);
-  lights.addGlow(ctx.islandId, new Vector3(p.x, p.y + 0.95, p.z + 0.8), 3.2, palette.crtScreen, 0.22, { ground: p.y, halo: 0.08 });
+  lights.addLamp(ctx.islandId, new Vector3(p.x, p.y + 0.95, p.z + 0.85), 2.8, palette.crtScreen, 1.8);
 }
 
 const builders: Record<string, PropBuilder> = {

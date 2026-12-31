@@ -8,8 +8,8 @@ Branch `polish`. Never push to `main` (it auto-deploys).
 | Step | State |
 | --- | --- |
 | 1. Baseline | done, `shots/baseline` |
-| 2. Rosé Pine | |
-| 3. Light | |
+| 2. Rosé Pine | done |
+| 3. Light | done |
 | 4. Materials and weather | |
 | 5. Detail and composition | |
 | 6. Interface | |

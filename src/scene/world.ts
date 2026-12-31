@@ -1,5 +1,17 @@
-import { ColorManagement, LinearSRGBColorSpace, Scene, Vector3, WebGLRenderer } from 'three';
-import { palette } from '../palette';
+import {
+  BufferAttribute,
+  BufferGeometry,
+  ColorManagement,
+  DoubleSide,
+  LinearSRGBColorSpace,
+  Mesh,
+  NoBlending,
+  PlaneGeometry,
+  Scene,
+  ShaderMaterial,
+  Vector3,
+  WebGLRenderer,
+} from 'three';
 import type { WorldSpec } from '../content/types';
 import { LightRig } from '../weather/lights';
 import { Rain, type RainMode } from '../weather/rain';
@@ -11,11 +23,13 @@ import { StepCat } from './cat';
 import { ROYCE_CAT_SEAT } from './props';
 import { buildIsland, type IslandRecord } from './islands';
 import { TerrainBatch } from './terrain';
-import { emissiveMaterial, islandBobAt, MAX_ISLANDS, shadedCube, solidMaterial, VoxelBatch, worldUniforms } from './voxels';
+import { bakeLighting, emissiveMaterial, islandBobAt, litMaterial, MAX_ISLANDS, setLightingTier, setMood, world as shared } from './lighting';
+import { VoxelBatch } from './voxels';
 import { Waterfalls } from './waterfall';
 import { PostFx } from './postfx';
+import { Sky } from './sky';
 
-// Work in sRGB numbers end to end so palette hexes render exactly as specified.
+// Palette hexes go in as they are; the shaders convert to linear light and back (see lighting.ts).
 ColorManagement.enabled = false;
 
 export type WeatherMode = 'storm' | 'drizzle' | 'clear';
@@ -36,6 +50,25 @@ function corners(r: IslandRecord): Vector3[] {
   return out;
 }
 
+function makeBolt() {
+  const mesh = new Mesh(
+    new BufferGeometry(),
+    new ShaderMaterial({
+      vertexShader: 'attribute float aAcross; varying float vA; void main() { vA = aAcross; gl_Position = vec4(position.xy, 0.9999, 1.0); }',
+      fragmentShader: `uniform vec3 uFlashColor; uniform float uFlash; varying float vA;
+void main() { float k = 1.0 - abs(vA); gl_FragColor = vec4(uFlashColor * (k * k * 0.8 + smoothstep(0.55, 0.75, k) * 5.0), min(1.0, uFlash * 2.0) * smoothstep(0.0, 0.7, k)); }`,
+      uniforms: { uFlash: shared.uFlash, uFlashColor: shared.uFlashColor },
+      transparent: true,
+      depthWrite: false,
+      side: DoubleSide,
+    }),
+  );
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -50;
+  mesh.visible = false;
+  return mesh;
+}
+
 export class World {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
@@ -46,7 +79,8 @@ export class World {
   /** Bridges in the same order as spec.bridges, with the curve the character walks. */
   readonly bridges: BridgeRecord[];
   readonly bridgeDip: BridgeDip;
-  /** Bloom on the glowing things and a tilt-shift blur. Off with ?fx=off, or if frames stay slow. */
+  readonly sky: Sky;
+  /** Bloom, tilt-shift and tone mapping. ?fx=off skips the first two, as do frames that stay slow. */
   readonly fx: PostFx;
   /** Called once if a phone stays under 30fps even after the rain is at its thinnest. */
   onStillSlow: (() => void) | null = null;
@@ -72,6 +106,7 @@ export class World {
   private readonly floats: { amp: number; period: number; phase: number }[] = [];
   private readonly waterfalls: Waterfalls;
   private hasFollowed = false;
+  private readonly bolt = makeBolt();
 
   constructor(opts: WorldOptions) {
     this.opts = opts;
@@ -79,14 +114,21 @@ export class World {
     const dpr = Math.min(window.devicePixelRatio || 1, opts.isPhone ? 1.75 : 2);
     this.renderer = new WebGLRenderer({
       canvas: opts.canvas,
-      alpha: true,
-      antialias: dpr < 2,
+      alpha: false,
+      antialias: false, // the scene is drawn to a buffer that does its own
       powerPreference: 'high-performance',
     });
     this.renderer.setPixelRatio(dpr);
-    worldUniforms.uDitherPx.value = Math.round(4 * dpr);
     this.renderer.outputColorSpace = LinearSRGBColorSpace;
-    this.renderer.setClearColor(0x000000, 0);
+    this.renderer.setClearColor(0x000000, 1);
+    setLightingTier(opts.isPhone);
+    setMood(false);
+    opts.spec.islands.slice(0, MAX_ISLANDS).forEach((spec, i) => {
+      const [x, y, z] = spec.position;
+      shared.uIslands.value[i].set(x, z, spec.footprint / 2 + 1, 0);
+      shared.uTops.value[i] = y;
+      this.lights.islandIndex.set(spec.id, i);
+    });
 
     const solid = new VoxelBatch();
     const emissive = new VoxelBatch();
@@ -106,17 +148,21 @@ export class World {
 
     // Waterfalls add their spring stones to the solid batch, so they go in before it's built.
     this.waterfalls = new Waterfalls(opts.spec.islands, this.islands, this.lights, solid);
-    this.scene.add(this.waterfalls.group);
+    const solids = solid.build((shape) => litMaterial({ box: shape === 'cube' }));
+    this.bridgeDip = new BridgeDip(this.bridges, solids.cubes);
+    const lit = emissive.build(() => emissiveMaterial(), true);
+    this.lights.finalize(lit.cubes);
+    // Mushroom caps: shaded like anything else, and faintly lit from within.
+    const glows = glow.build((shape) => litMaterial({ box: shape === 'cube', glow: 0.1 }));
+    const land = terrain.build();
+    this.scene.add(land, solids.group, lit.group, glows.group);
+    // Everything in the scene so far stands still on its island, so its shadows are drawn once.
+    bakeLighting(this.renderer, this.scene, land, opts.isPhone);
+    this.scene.add(this.lights.group, this.waterfalls.group);
 
-    const solidMesh = solid.build(shadedCube(), solidMaterial());
-    this.bridgeDip = new BridgeDip(this.bridges, solidMesh);
-    const emissiveMesh = emissive.build(shadedCube(false), emissiveMaterial(), true);
-    this.lights.finalize(emissiveMesh);
-    const glowMesh = glow.build(shadedCube(), solidMaterial());
-    this.scene.add(terrain.build(), solidMesh, emissiveMesh, glowMesh, this.lights.group);
-
-    // Lamps, windows and screens bloom fully; the mushroom caps (shaded, paler) glow more softly.
-    this.fx = new PostFx(this.renderer, { bloom: [[emissiveMesh, 1], [glowMesh, 0.1]], isPhone: opts.isPhone });
+    this.sky = new Sky(opts.isPhone);
+    this.scene.add(this.backdrop(), this.bolt);
+    this.fx = new PostFx(this.renderer, opts.isPhone);
     this.fx.enabled = new URLSearchParams(location.search).get('fx') !== 'off';
 
     // Ambient creatures: gulls circling each lighthouse lamp (about 5.9 above the island top),
@@ -144,9 +190,7 @@ export class World {
     }
 
     // Floating: every island drifts up and down on its own slow cycle, out of step with the others.
-    opts.spec.islands.slice(0, MAX_ISLANDS).forEach((spec, i) => {
-      const [x, , z] = spec.position;
-      worldUniforms.uIslands.value[i].set(x, z, spec.footprint / 2 + 1, 0);
+    opts.spec.islands.slice(0, MAX_ISLANDS).forEach((_, i) => {
       this.floats.push({ amp: 0.2 + 0.04 * ((i * 0.61) % 1), period: 6.5 + ((i * 1.7) % 2.6), phase: i * 2.1 });
     });
 
@@ -185,7 +229,7 @@ export class World {
 
   /** Keep the tilt-shift band on a screen height (CSS px from the top). */
   private focusOn(y: number, snap = false) {
-    this.fx?.setFocus(y / Math.max(1, window.innerHeight), snap);
+    this.fx.setFocus(y / Math.max(1, window.innerHeight), snap);
   }
 
   /** Eases the camera so the island sits centered in the space the note leaves free. */
@@ -299,7 +343,7 @@ export class World {
 
   private updateFloat(t: number) {
     this.floats.forEach((f, i) => {
-      worldUniforms.uIslands.value[i].w = this.reduced ? 0 : f.amp * Math.sin((t / f.period) * Math.PI * 2 + f.phase);
+      shared.uIslands.value[i].w = this.reduced ? 0 : f.amp * Math.sin((t / f.period) * Math.PI * 2 + f.phase);
     });
   }
 
@@ -344,7 +388,8 @@ export class World {
   }
 
   setWeather(mode: WeatherMode) {
-    worldUniforms.uHaze.value.set(mode === 'clear' ? palette.cloudNear : palette.skyStorm);
+    setMood(mode === 'clear');
+    this.sky.setClear(mode === 'clear', this.reduced);
     this.dirty = true;
     const rain: RainMode = mode === 'clear' ? 'none' : mode;
     this.rain.setMode(rain);
@@ -360,15 +405,70 @@ export class World {
   }
 
   setFlash(v: number) {
-    worldUniforms.uFlash.value = v * 0.55;
+    shared.uFlash.value = v * 1.5;
+    this.bolt.visible = v > 0.02;
     this.dirty = true;
+  }
+
+  /** Lays out a lightning bolt along screen points (CSS px). It falls behind the islands. */
+  setBolt(points: [number, number][]) {
+    const w = window.innerWidth, h = window.innerHeight;
+    const pos: number[] = [];
+    const across: number[] = [];
+    const ribbon = (pts: [number, number][], width: number) => {
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
+        const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+        const nx = -(y1 - y0) / len, ny = (x1 - x0) / len;
+        // Tapers toward the tip.
+        const a = width * (1 - (0.7 * i) / pts.length), b = width * (1 - (0.7 * (i + 1)) / pts.length);
+        const corner = (x: number, y: number, s: number, k: number) => {
+          pos.push(((x + nx * s * k) / w) * 2 - 1, 1 - ((y + ny * s * k) / h) * 2, 0);
+          across.push(s);
+        };
+        for (const [x, y, s, k] of [[x0, y0, -1, a], [x0, y0, 1, a], [x1, y1, 1, b], [x0, y0, -1, a], [x1, y1, 1, b], [x1, y1, -1, b]]) corner(x, y, s, k);
+      }
+    };
+    ribbon(points, 7);
+    // One thinner fork from partway down.
+    const at = Math.floor(points.length * 0.45);
+    if (points.length > 3) {
+      const [fx, fy] = points[at];
+      const dir = Math.sign(fx - points[at - 1][0]) || 1;
+      ribbon([[fx, fy], [fx + dir * 34, fy + 30], [fx + dir * 42, fy + 62], [fx + dir * 78, fy + 96]], 4);
+    }
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+    g.setAttribute('aAcross', new BufferAttribute(new Float32Array(across), 1));
+    this.bolt.geometry.dispose();
+    this.bolt.geometry = g;
+    if (points.length) shared.uFlashX.value = points[points.length - 1][0] / w;
+  }
+
+  /** The sky, stretched over the whole view behind everything else. */
+  private backdrop() {
+    const mesh = new Mesh(
+      new PlaneGeometry(2, 2),
+      new ShaderMaterial({
+        vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        fragmentShader: 'uniform sampler2D uSkyTex; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(uSkyTex, vUv).rgb, 1.0); }',
+        uniforms: { uSkyTex: shared.uSkyTex },
+        blending: NoBlending,
+        depthTest: false,
+        depthWrite: false,
+      }),
+    );
+    mesh.frustumCulled = false;
+    mesh.renderOrder = -100;
+    return mesh;
   }
 
   resize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.renderer.setSize(w, h, false);
-    this.fx?.setSize(w, h);
+    this.fx.setSize(w, h);
+    this.sky.setSize(w, h);
     this.iso.setSize(w, h);
     this.rain.resize(w, h);
     this.dirty = true;
@@ -406,6 +506,7 @@ export class World {
       for (const fn of this.updaters) changed = fn(t, dt) || changed;
       changed = this.bridgeDip.update(dt) || changed;
       changed = this.fx.update(dt, this.reduced) || changed;
+      changed = this.sky.update(dt, this.reduced) || changed;
       const moving = this.iso.update(now);
       if (!moving) this.updateFollow(dt);
       // Under reduced motion nothing animates, so only draw when something changed.
@@ -413,7 +514,10 @@ export class World {
       this.lights.update(t, dt);
       this.rain.update(dt);
       this.onFrame?.();
-      this.fx.render(this.scene, this.iso.camera);
+      if (!this.reduced) shared.uTime.value = t;
+      shared.uPx.value = 1 / (this.iso.scale * this.renderer.getPixelRatio());
+      this.sky.render(this.renderer, this.iso.cx / 60, this.iso.cy / 60);
+      this.fx.render(this.scene, this.iso.camera, this.reduced);
       this.dirty = false;
       this.watchPerformance(now, dt);
     };
@@ -422,7 +526,7 @@ export class World {
 
   /** Thin out the rain if frames get slow (60fps target on desktop, 30fps on phones). */
   private watchPerformance(now: number, dt: number) {
-    if (this.reduced) return;
+    if (this.reduced || (import.meta.env.DEV && (window as { __fullQuality?: boolean }).__fullQuality)) return;
     this.frameTimes.push(dt * 1000);
     if (now < this.perfCheckAt) return;
     this.perfCheckAt = now + 2000;

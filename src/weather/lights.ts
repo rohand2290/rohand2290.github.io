@@ -11,25 +11,33 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
-  PlaneGeometry,
   Quaternion,
   RingGeometry,
+  ShaderMaterial,
   Sprite,
   SpriteMaterial,
   Vector3,
 } from 'three';
 import { rosePine, palette, propColors } from '../palette';
+import { BOB_GLSL, islandBobAt, LAMPS, lin, litMaterial, world } from '../scene/lighting';
 import { ISO_RIGHT } from '../scene/camera';
-import { islandBobAt, shadedCube, solidMaterial, withBob, withFlash } from '../scene/voxels';
+import { shapeGeometry, withBob } from '../scene/voxels';
 
 interface Glow {
-  sprite: Sprite | null;
+  sprite: Sprite;
   /** The sprite's resting height; it rides the island float on top of this. */
   baseY: number;
-  pool: Mesh | null;
-  poolBase: number;
   island: string;
   base: number;
+  phase: number;
+  period: number;
+}
+
+/** A light that falls on the surfaces around it. */
+interface Lamp {
+  slot: number;
+  island: string;
+  color: Color;
   phase: number;
   period: number;
 }
@@ -47,7 +55,7 @@ const RIPPLE_POOL = 64;
 const SMOKE_PER_SOURCE = 6;
 const SMOKE_EVERY = 1.3;
 const SMOKE_LIFE = 6;
-const RAIN_RGB = new Color(palette.rain);
+const RAIN_RGB = lin(palette.rain);
 
 function glowTexture(): CanvasTexture {
   const c = document.createElement('canvas');
@@ -70,6 +78,9 @@ function glowTexture(): CanvasTexture {
 export class LightRig {
   readonly group = new Group();
   private readonly glows: Glow[] = [];
+  private readonly lamps: Lamp[] = [];
+  /** Slot of each island in the shared uniforms; set before any prop is built. */
+  readonly islandIndex = new Map<string, number>();
   private readonly screens: { index: number; color: Color; phase: number }[] = [];
   private readonly twinkles: { index: number; color: Color; phase: number; rate: number }[] = [];
   private readonly smokeSources: Vector3[] = [];
@@ -81,7 +92,6 @@ export class LightRig {
   private smokeMesh!: InstancedMesh;
   private emissiveMesh: InstancedMesh | null = null;
   private readonly texture = glowTexture();
-  private poolGeo: PlaneGeometry | null = null;
   private splashAcc = 0;
   private readonly m = new Matrix4();
   private readonly q = new Quaternion();
@@ -96,70 +106,37 @@ export class LightRig {
   reducedMotion = false;
 
   /**
-   * A soft warm light. `ground` lays a pool of light on the grass at that height (occluded by the
-   * prop that casts it, so buildings are not bleached); `halo` adds a billboard glow in the air,
-   * drawn over everything when `overlay` is set (small lamps and graph nodes).
+   * A lamp that lights the ground and walls within `reach`. Place it a little in front of the
+   * window or screen it stands for, since walls don't block it. Each island has room for a few;
+   * on phones only the first four of each island are used, so add the important ones first.
    */
-  addGlow(
-    island: string,
-    pos: Vector3,
-    size: number,
-    color: string,
-    base: number,
-    opts: { ground?: number; halo?: number; overlay?: boolean } = {},
-  ) {
-    const col = new Color(color);
-    let sprite: Sprite | null = null;
-    const haloBase = opts.halo ?? (opts.ground === undefined ? base : base * 0.35);
-    if (haloBase > 0) {
-      sprite = new Sprite(
-        new SpriteMaterial({
-          map: this.texture,
-          color: col,
-          blending: AdditiveBlending,
-          transparent: true,
-          depthWrite: false,
-          depthTest: !opts.overlay,
-          opacity: haloBase,
-        }),
-      );
-      sprite.position.copy(pos);
-      sprite.scale.set(size, size, 1);
-      sprite.renderOrder = 5;
-      this.group.add(sprite);
-    }
-    let pool: Mesh | null = null;
-    if (opts.ground !== undefined) {
-      if (!this.poolGeo) {
-        this.poolGeo = new PlaneGeometry(1, 1);
-        this.poolGeo.rotateX(-Math.PI / 2);
-      }
-      pool = new Mesh(
-        this.poolGeo,
-        withBob(new MeshBasicMaterial({
-          map: this.texture,
-          color: col,
-          blending: AdditiveBlending,
-          transparent: true,
-          depthWrite: false,
-          opacity: base,
-        }), 'glow-pool'),
-      );
-      pool.position.set(pos.x, opts.ground + 0.04, pos.z);
-      pool.scale.set(size * 1.1, 1, size * 1.1);
-      pool.renderOrder = 2;
-      this.group.add(pool);
-    }
-    this.glows.push({
-      sprite,
-      baseY: pos.y,
-      pool,
-      poolBase: base,
-      island,
-      base: haloBase,
-      phase: Math.random() * Math.PI * 2,
-      period: 3 + Math.random(),
-    });
+  addLamp(island: string, pos: Vector3, reach: number, color: string, power: number) {
+    const isl = this.islandIndex.get(island);
+    const n = this.lamps.filter((l) => l.island === island).length;
+    if (isl === undefined || n >= LAMPS) return;
+    const slot = isl * LAMPS + n;
+    world.uLampPos.value[slot].set(pos.x, pos.y, pos.z, reach);
+    this.lamps.push({ slot, island, color: lin(color, power), phase: Math.random() * Math.PI * 2, period: 3 + Math.random() });
+  }
+
+  /** A faint halo in the wet air round a light, drawn over everything when `overlay` is set. */
+  addHalo(island: string, pos: Vector3, size: number, color: string, base: number, overlay = false) {
+    const sprite = new Sprite(
+      new SpriteMaterial({
+        map: this.texture,
+        color: lin(color),
+        blending: AdditiveBlending,
+        transparent: true,
+        depthWrite: false,
+        depthTest: !overlay,
+        opacity: base,
+      }),
+    );
+    sprite.position.copy(pos);
+    sprite.scale.set(size, size, 1);
+    sprite.renderOrder = 5;
+    this.group.add(sprite);
+    this.glows.push({ sprite, baseY: pos.y, island, base, phase: Math.random() * Math.PI * 2, period: 3 + Math.random() });
   }
 
   addScreen(index: number, color: string) {
@@ -179,7 +156,7 @@ export class LightRig {
   addPuddle(pos: Vector3, r: number) {
     const mesh = new Mesh(
       new CylinderGeometry(r, r, 0.02, 28),
-      withFlash(new MeshBasicMaterial({ color: palette.puddle, transparent: true, opacity: 0.6, depthWrite: false }), 0.4),
+      withBob(new MeshBasicMaterial({ color: lin(palette.puddle), transparent: true, opacity: 0.6, depthWrite: false }), 'puddle'),
     );
     mesh.position.copy(pos).setY(pos.y + 0.012);
     this.group.add(mesh);
@@ -197,7 +174,29 @@ export class LightRig {
     geo.rotateZ(Math.PI / 2); // apex at the lamp, opening along +X
     const mesh = new Mesh(
       geo,
-      withBob(new MeshBasicMaterial({ color: rosePine.gold, transparent: true, opacity: 0.2, depthWrite: false, side: DoubleSide }), 'beam'),
+      new ShaderMaterial({
+        // Brightest at the lamp and down the middle, fading along its length and at its sides.
+        vertexShader: `${BOB_GLSL}
+varying float vT; varying float vFace;
+void main() {
+  vT = position.x / ${h.toFixed(1)};
+  vec3 n = normalize(mat3(modelMatrix) * normal);
+  vFace = abs(dot(n, vec3(0.57735)));
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  wp.y += islandBob(modelMatrix[3].xz);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`,
+        fragmentShader: `uniform vec3 uColor; varying float vT; varying float vFace;
+void main() {
+  float fade = pow(max(1.0 - vT, 0.0), 1.6) * smoothstep(0.0, 0.05, vT);
+  gl_FragColor = vec4(uColor, fade * pow(vFace, 1.4) * 0.34);
+}`,
+        uniforms: { uIslands: world.uIslands, uColor: { value: lin(rosePine.gold) } },
+        transparent: true,
+        depthWrite: false,
+        side: DoubleSide,
+        blending: AdditiveBlending,
+      }),
     );
     mesh.renderOrder = 4;
     const pivot = new Group();
@@ -227,7 +226,7 @@ export class LightRig {
     this.rippleMesh.renderOrder = 3;
     this.group.add(this.rippleMesh);
 
-    this.smokeMesh = new InstancedMesh(shadedCube(), solidMaterial(), Math.max(1, this.smokeSources.length * SMOKE_PER_SOURCE));
+    this.smokeMesh = new InstancedMesh(shapeGeometry('cube'), litMaterial({ box: true }), Math.max(1, this.smokeSources.length * SMOKE_PER_SOURCE));
     this.smokeMesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.smokeMesh.count = 0;
     this.smokeMesh.frustumCulled = false;
@@ -274,11 +273,13 @@ export class LightRig {
     for (const g of this.glows) {
       const flicker = still ? 1 : 0.875 + 0.125 * Math.sin((t / g.period) * Math.PI * 2 + g.phase);
       const boost = g.island === this.hover ? 1.7 : g.island === this.active ? 1.2 : 1;
-      if (g.sprite) {
-        g.sprite.material.opacity = Math.min(1, g.base * flicker * boost);
-        g.sprite.position.y = g.baseY + islandBobAt(g.sprite.position.x, g.sprite.position.z);
-      }
-      if (g.pool) (g.pool.material as MeshBasicMaterial).opacity = Math.min(1, g.poolBase * flicker * boost);
+      g.sprite.material.opacity = Math.min(1, g.base * flicker * boost);
+      g.sprite.position.y = g.baseY + islandBobAt(g.sprite.position.x, g.sprite.position.z);
+    }
+    for (const l of this.lamps) {
+      const flicker = still ? 1 : 0.94 + 0.06 * Math.sin((t / l.period) * Math.PI * 2 + l.phase);
+      const boost = l.island === this.hover ? 1.35 : 1;
+      world.uLampColor.value[l.slot].copy(l.color).multiplyScalar(flicker * boost);
     }
 
     // Arcade screens: a steady hum with the odd quick dip.

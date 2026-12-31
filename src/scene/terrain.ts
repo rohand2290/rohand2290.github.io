@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, Mesh, Vector3 } from 'three';
-import { palette, SHADOW_FACTOR } from '../palette';
-import { terrainMaterial } from './voxels';
+import { palette } from '../palette';
+import { litMaterial } from './lighting';
 
 /**
  * Low-poly floating-island terrain. Each island is a faceted grass cap with an irregular rim,
@@ -28,27 +28,23 @@ const tN = new Vector3();
 /** Collects flat-shaded triangles for every island into one mesh (one draw call). */
 export class TerrainBatch {
   private readonly pos: number[] = [];
+  private readonly nor: number[] = [];
   private readonly col: number[] = [];
   private readonly fade: number[] = [];
   /** Height of the island currently being built; the depth fade is measured down from it. */
   top = 0;
 
-  /** Adds a triangle. Shading is baked from its normal to match the voxel faces' lighting. */
+  /** Adds a flat-shaded triangle. */
   tri(a: Vector3, b: Vector3, c: Vector3, color: Color) {
     tA.subVectors(b, a);
     tB.subVectors(c, a);
     tN.crossVectors(tA, tB);
     if (tN.lengthSq() < 1e-10) return;
     tN.normalize();
-    // Same light as shadedCube: top and +z lit, +x in shadow, undersides darkest.
-    let s = 1;
-    s -= (1 - SHADOW_FACTOR) * Math.max(0, tN.x);
-    s -= 0.14 * Math.max(0, -tN.x);
-    s -= 0.3 * Math.max(0, -tN.z);
-    s -= 0.42 * Math.max(0, -tN.y);
     for (const v of [a, b, c]) {
       this.pos.push(v.x, v.y, v.z);
-      this.col.push(color.r * s, color.g * s, color.b * s);
+      this.nor.push(tN.x, tN.y, tN.z);
+      this.col.push(color.r, color.g, color.b);
       this.fade.push(smooth(FADE_START, TERRAIN_DEPTH - 0.4, this.top - v.y));
     }
   }
@@ -56,10 +52,11 @@ export class TerrainBatch {
   build(): Mesh {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(this.pos), 3));
+    g.setAttribute('normal', new BufferAttribute(new Float32Array(this.nor), 3));
     g.setAttribute('color', new BufferAttribute(new Float32Array(this.col), 3));
     g.setAttribute('aFade', new BufferAttribute(new Float32Array(this.fade), 1));
     g.computeBoundingSphere();
-    return new Mesh(g, terrainMaterial());
+    return new Mesh(g, litMaterial({ vertexColors: true, terrain: true }));
   }
 }
 

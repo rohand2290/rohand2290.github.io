@@ -20,7 +20,6 @@ import type { Interactable } from './world/interactables';
 import type { Player } from './player/view';
 import { Sound } from './weather/audio';
 import { Lightning } from './weather/lightning';
-import { buildSky } from './weather/mist';
 
 // ---------- WebGL check: without it, the plain resume has everything ----------
 function hasWebGL(): boolean {
@@ -68,8 +67,6 @@ let player: Player | null = null;
 let lastFlash = 0;
 
 // ---------- HTML layer first: it paints before three.js loads ----------
-buildSky($('sky'), $('mist'), $('grade'));
-
 const sound = new Sound();
 const labels = new Labels($('labels'), worldSpec.islands, { open: openIsland, hover: setHover });
 const nav = new Nav($('nav-list'), worldSpec.islands, goToIsland);
@@ -96,7 +93,8 @@ skipBtn.addEventListener('click', () => {
 });
 const coarse = matchMedia('(pointer: coarse)');
 
-const lightning = new Lightning($('flash'), $<HTMLElement>('bolt') as unknown as SVGSVGElement, {
+const lightning = new Lightning($('flash'), {
+  setBolt: (points) => world?.setBolt(points),
   setWorldFlash: (v) => {
     world?.setFlash(v);
     // The character hunches at the first beat of each flash.

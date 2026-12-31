@@ -1,10 +1,11 @@
-import { BoxGeometry, Color, Group, Matrix4, Mesh, ShaderMaterial, Vector3 } from 'three';
-import { palette, propColors, SHADOW_FACTOR } from '../palette';
+import { BoxGeometry, Group, Matrix4, Mesh, ShaderMaterial, Vector3 } from 'three';
+import { propColors } from '../palette';
 import type { IslandSpec } from '../content/types';
 import type { LightRig } from '../weather/lights';
 import type { IslandRecord } from './islands';
 import { TERRAIN_DEPTH } from './terrain';
-import { BOB_GLSL, worldUniforms, type VoxelBatch } from './voxels';
+import { BOB_GLSL, lin, world } from './lighting';
+import type { VoxelBatch } from './voxels';
 
 /**
  * Waterfalls: a spring among a few stones on the rim, a short stream to the lip, and a sheet of
@@ -29,7 +30,7 @@ void main() {
   vX = position.x + 0.5 + position.z * 0.6;
   vec3 n = normalize(mat3(modelMatrix) * normal);
   vec3 n2 = n * n;
-  vShade = n2.y * (n.y > 0.0 ? 1.0 : 0.6) + n2.z * (n.z > 0.0 ? 1.0 : 0.7) + n2.x * (n.x > 0.0 ? ${SHADOW_FACTOR.toFixed(4)} : 0.7);
+  vShade = n2.y * (n.y > 0.0 ? 1.0 : 0.6) + n2.z * (n.z > 0.0 ? 1.0 : 0.7) + n2.x * (n.x > 0.0 ? 0.6 : 0.7);
   vec4 wp = modelMatrix * vec4(position, 1.0);
   wp.y += islandBob(wp.xz);
   gl_Position = projectionMatrix * viewMatrix * wp;
@@ -106,16 +107,16 @@ export class Waterfalls {
       vertexShader: VERT,
       fragmentShader: FRAG,
       uniforms: {
-        uIslands: worldUniforms.uIslands,
-        uFlash: worldUniforms.uFlash,
-        uFlashColor: worldUniforms.uFlashColor,
+        uIslands: world.uIslands,
+        uFlash: world.uFlash,
+        uFlashColor: world.uFlashColor,
         uTime: this.time,
         uLen: { value: len },
         uFall: { value: fall ? 1 : 0 },
         uOffset: { value: offset },
-        uDeep: { value: new Color(propColors.waterDeep) },
-        uLight: { value: new Color(propColors.waterLight) },
-        uFoam: { value: new Color(propColors.waterFoam) },
+        uDeep: { value: lin(propColors.waterDeep) },
+        uLight: { value: lin(propColors.waterLight) },
+        uFoam: { value: lin(propColors.waterFoam) },
       },
       transparent: true,
       depthWrite: false,
@@ -162,8 +163,8 @@ export class Waterfalls {
 
     // Spray: a soft pale haze where the sheet frays out under the island.
     const haze = tip.clone().add(new Vector3(0, -fallLen * 0.55, 0));
-    lights.addGlow(island.spec.id, haze, 3.6 + w * 1.5, palette.rain, 0.1, {});
-    lights.addGlow(island.spec.id, c.clone().add(new Vector3(0, 0.1, 0)), 1.6 + w, propColors.waterFoam, 0.12, {});
+    lights.addHalo(island.spec.id, haze, 3.6 + w * 1.5, propColors.waterFoam, 0.08);
+    lights.addHalo(island.spec.id, c.clone().add(new Vector3(0, 0.1, 0)), 1.6 + w, propColors.waterFoam, 0.1);
   }
 
   update(t: number, reduced: boolean) {

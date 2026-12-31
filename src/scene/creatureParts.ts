@@ -1,15 +1,15 @@
-import { Group, Mesh, MeshBasicMaterial } from 'three';
-import { shadedCube, withFlash } from './voxels';
+import { Group, Mesh, type Material } from 'three';
+import { litMaterial } from './lighting';
+import { shapeGeometry } from './voxels';
 
 /** Shared bits for the little animated creatures (gulls, fish, the cat): one shaded cube, one material per color. */
 
-const cube = shadedCube();
-const materials = new Map<string, MeshBasicMaterial>();
+const materials = new Map<string, Material>();
 
 function mat(color: string) {
   let m = materials.get(color);
   if (!m) {
-    m = withFlash(new MeshBasicMaterial({ vertexColors: true, color }), 0.45);
+    m = litMaterial({ color, box: true });
     materials.set(color, m);
   }
   return m;
@@ -17,7 +17,7 @@ function mat(color: string) {
 
 /** Adds a box of the given color, centered at (x, y, z) in `parent`'s frame. */
 export function part(parent: Group, color: string, x: number, y: number, z: number, sx: number, sy: number, sz: number): Mesh {
-  const m = new Mesh(cube, mat(color));
+  const m = new Mesh(shapeGeometry('cube'), mat(color));
   m.position.set(x, y, z);
   m.scale.set(sx, sy, sz);
   parent.add(m);

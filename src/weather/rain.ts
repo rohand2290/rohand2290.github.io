@@ -1,5 +1,4 @@
 import {
-  Color,
   DoubleSide,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
@@ -9,6 +8,7 @@ import {
   Vector2,
 } from 'three';
 import { palette } from '../palette';
+import { lin } from '../scene/lighting';
 
 const vertexShader = /* glsl */ `
   attribute vec3 aSeed;
@@ -80,7 +80,7 @@ class RainLayer {
         uLen: { value: o.len },
         uWidth: { value: o.width },
         uDepth: { value: o.far ? 0.999 : -0.999 },
-        uColor: { value: new Color(palette.rain) },
+        uColor: { value: lin(palette.rain) },
         uOpacity: { value: o.opacity },
       },
     });
