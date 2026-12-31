@@ -7,7 +7,7 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 | 1 | Mushrooms, lighthouse roof, rocks | 4.8 | 7.1 | 1 | 0 | open |
 | 2 | Clouds and sky | 5.5 | 7.1 | 1 | 0 | open |
 | 3 | Light, shadow, color separation | 6.0 | 7.2 | 2 | 0 | open |
-| 4 | Water, waterfalls, puddles, rain | 5.2 | 6.9 | 4 | 0 | reopened after round 12 |
+| 4 | Water, waterfalls, puddles, rain | 5.2 | 7.0 | 5 | 0 | parked |
 | 5 | Island composition, props, focal points | 6.3 | 7.3 | 1 | 0 | open |
 | 6 | Player, creatures, motion | 4.5 | 7.3 | 1 | 0 | open |
 | 7 | Interface and phones | 6.2 | 7.6 | 2 | 0 | open |
@@ -167,3 +167,13 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 - This critic's area scores, for reference only (not blind pairs): 1: 7.5, 2: 6, 3: 7.5, 4: 6.5, 5: 7.5, 6: 7.5, 7: 8.
 - Reopened: area 4, since it is the only parked area and it is on the misfit list. It gets one narrow round: the mirror fix, a small-puddle sheen with the soft edges kept, and the mist at the foot of the falls. If that round doesn't score 8 or higher, park it again.
 - Next round: area 4 (6.9) is the lowest open area. Then area 2 (7.1), with the cloud rebuild above. Next whole-site check is due after round 16.
+
+### Round 13: area 4, water, waterfalls, puddles, rain. Rejected and reverted. Parked again.
+
+- Tried: the mirror fix alone, a little more sky in puddles with the soft edges kept, and falls and mist colored from the clouds behind them. The lip was left alone.
+- Critic: new 6.6, old 7.0, "narrowly". The accepted version is unchanged, so its latest score is now 7.0. It could not judge flow, looping, rain rhythm, mist drift, shimmer or the weather change.
+- Why it lost: in the storm the falls thinned out and stopped instead of ending in visible mist, and the brighter puddles read as pale-blue cut-outs. It preferred the new mist in clear weather only.
+- What is holding the area back: (1) no real geometry at the lip, so the stream meets the fall at a seam. (2) Mist is blue-violet in clear weather. (3) The main Campus puddle's slab. (4) Small puddles: more sky in them has now lost twice, so stop trying that.
+- If anyone returns to it: rebuild the fall from lip to base as one body with a rounded lip, take the cloud-colored mist for clear weather only, and add the mirror fix without touching puddle brightness.
+- The rejected change is in `shots/r13/rejected-water.patch` (git-ignored). The accepted set is still `shots/r11` (all views).
+- Next round: areas 1 and 2 tie at 7.1. Area 2 goes next, since the last whole-site check put the clouds first.
