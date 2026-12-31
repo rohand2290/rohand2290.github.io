@@ -7,7 +7,7 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 | 1 | Mushrooms, lighthouse roof, rocks | 4.8 | 7.1 | 1 | 0 | open |
 | 2 | Clouds and sky | 5.5 | 7.1 | 1 | 0 | open |
 | 3 | Light, shadow, color separation | 6.0 | 7.2 | 2 | 0 | open |
-| 4 | Water, waterfalls, puddles, rain | 5.2 | 6.9 | 4 | 0 | parked |
+| 4 | Water, waterfalls, puddles, rain | 5.2 | 6.9 | 4 | 0 | reopened after round 12 |
 | 5 | Island composition, props, focal points | 6.3 | 7.3 | 1 | 0 | open |
 | 6 | Player, creatures, motion | 4.5 | 7.3 | 1 | 0 | open |
 | 7 | Interface and phones | 6.2 | 7.6 | 2 | 0 | open |
@@ -158,3 +158,12 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 - Cause of (1), found this round: the mirror counts a ray as hitting the umbrella when it passes behind it. The fix is one check after the ray closes in (`if (q.z - depth > 0.0005) continue;` in MIRROR, `postfx.ts`).
 - If this area is reopened: take only that mirror fix, keep the accepted soft puddle edges, give small puddles a weaker sky sheen, and leave the lip alone unless it gets real geometry.
 - The rejected change is in `shots/r12/rejected-water.patch` (git-ignored). The accepted set is still `shots/r11` (all views).
+
+### Whole-site check after round 12: one artist? Close (7.5 of 10, was 7, then 6.5 before that).
+
+- Judged on `shots/r11`, the accepted version. Unified: palette in both weathers, camera, repeated props, interface. Not unified: surface treatment. Faceted rock and pines, smooth glossy toys, blurry clouds and semi-realistic wet ground read as four rendering styles.
+- Doesn't fit, worst first: (1) clouds soft and out of focus against crisp islands, worst in `campus-phone` and `lighthouse-phone`, lower third, some with pointed horns [area 2]. (2) Upper cloud bank in `clear` and `resume` is blocky, flat-bottomed columns [2]. (3) Wet ground: smeared streaks round the hall, murky puddle behind the sign, muddy glare under the arch [4]. (4) Puddles like translucent decals with weak edges [4]. (5) Player more finished than the tree trunk and square petals beside them [6]. (6) Glossy, near-identical mushroom caps beside matte faceted pines, small ones stacked like beads [1]. (7) Hall far more detailed than the cottage or lab [5]. (8) Raised back rims like bent, see-through sheets [5]. (9) Chimney smoke is hard clusters unrelated to the clouds [2]. (10) Storm grass, rims and puddles in one teal value; islands stay night-dark under the clear sky [3]. (11) Falls end in a detached blue-violet smudge [4]. (12) Vertical bridges read as ladders on phones [5]. (13) `prompt`: the Lab slides under the header, and the tagline runs over it on phones [7]. (14) Glassy joystick beside flat buttons [7]. (15) Pixel type has no match in the world except the arcade invader [7].
+- The one change: rebuild the clouds as crisp, stylized forms with two or three clear tones and the islands' light direction, with smoke and fall mist from the same shapes.
+- This critic's area scores, for reference only (not blind pairs): 1: 7.5, 2: 6, 3: 7.5, 4: 6.5, 5: 7.5, 6: 7.5, 7: 8.
+- Reopened: area 4, since it is the only parked area and it is on the misfit list. It gets one narrow round: the mirror fix, a small-puddle sheen with the soft edges kept, and the mist at the foot of the falls. If that round doesn't score 8 or higher, park it again.
+- Next round: area 4 (6.9) is the lowest open area. Then area 2 (7.1), with the cloud rebuild above. Next whole-site check is due after round 16.
