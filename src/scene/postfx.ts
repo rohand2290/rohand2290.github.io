@@ -65,7 +65,52 @@ void main() {
  * travels straight up the screen, so a short march through the depth buffer finds what it hits.
  * The scene's alpha channel says how matte each pixel is.
  */
+/**
+ * Light streaks on rough wet ground: the same straight-up ray, but it gathers only what shines
+ * (lamps, windows, neon), at half size. STREAK_BLUR then draws it out down the screen.
+ */
+const STREAK = /* glsl */ `
+uniform sampler2D tScene;
+uniform sampler2D tDepth;
+uniform mat4 uViewProj;
+uniform mat4 uInvViewProj;
+varying vec2 vUv;
+void main() {
+  gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+  float z = texture2D(tDepth, vUv).r;
+  if (z > 0.9999) return;
+  vec3 p = (uInvViewProj * vec4(vec3(vUv, z) * 2.0 - 1.0, 1.0)).xyz;
+  float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < STEPS; i++) {
+    float t = (float(i) + 0.4 + grain) / float(STEPS);
+    vec3 q = (uViewProj * vec4(p + vec3(-1.0, 1.0, -1.0) * t * 4.2, 1.0)).xyz * 0.5 + 0.5;
+    if (q.y > 1.0) break;
+    float gap = q.z - texture2D(tDepth, q.xy).r;
+    if (gap < 0.0001 || gap > 0.006) continue;
+    vec3 c = min(texture2D(tScene, q.xy).rgb, vec3(2.4));
+    sum += c * smoothstep(1.12, 1.4, max(c.r, max(c.g, c.b))) * (1.0 - t) * (1.0 - t);
+  }
+  gl_FragColor = vec4(sum * 16.0 / float(STEPS), 1.0);
+}`;
+
+const STREAK_BLUR = /* glsl */ `
+uniform sampler2D tSrc;
+uniform vec2 uStep;
+varying vec2 vUv;
+void main() {
+  vec3 c = vec3(0.0);
+  float ws = 0.0;
+  for (int i = -7; i <= 7; i++) {
+    float w = exp(-float(i * i) * 0.055);
+    c += texture2D(tSrc, vUv + uStep * float(i)).rgb * w;
+    ws += w;
+  }
+  gl_FragColor = vec4(c / ws, 1.0);
+}`;
+
 const REFLECT = /* glsl */ `
+uniform sampler2D tStreak;
 uniform sampler2D tScene;
 uniform sampler2D tDepth;
 uniform sampler2D uSkyTex;
@@ -106,10 +151,15 @@ void main() {
   float z = texture2D(tDepth, vUv).r;
   vec3 p = (uInvViewProj * vec4(vec3(vUv, z) * 2.0 - 1.0, 1.0)).xyz;
   float water = smoothstep(0.4, 0.7, k);
+  if (water <= 0.0) {
+    // Rough wet ground: soft streaks, broken up by the unevenness of the turf.
+    vec2 wob = (vec2(vnoise(p.xz * 2.2), vnoise(p.zx * 2.2 + 7.1)) - 0.5) * vec2(0.0035, 0.016);
+    gl_FragColor = vec4(s.rgb + texture2D(tStreak, vUv + wob).rgb * k * STREAK_GAIN, 1.0);
+    return;
+  }
   vec2 rip = water > 0.0 ? ripples(p.xz) * water : vec2(0.0);
   float stride = REACH / float(STEPS);
-  // Wet grass scatters the reflection, so it averages a few rays; standing water wobbles one.
-  int rays = water > 0.5 ? 3 : 4;
+  const int rays = 3;
   vec3 sum = vec3(0.0);
   for (int n = 0; n < rays; n++) {
     // Evenly spread offsets (interleaved gradient noise, one share per ray) blur instead of speckling.
@@ -202,6 +252,9 @@ export class PostFx {
   /** The scene with reflections added. */
   private readonly wetRT: WebGLRenderTarget;
   private readonly reflect: ShaderMaterial;
+  private readonly streakRT = [0, 1].map(() => new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false }));
+  private readonly streak: ShaderMaterial;
+  private readonly streakBlur: ShaderMaterial;
   private readonly mips: WebGLRenderTarget[] = [];
   private readonly down: ShaderMaterial;
   private readonly up: ShaderMaterial;
@@ -215,7 +268,17 @@ export class PostFx {
     for (let i = 0; i < LEVELS; i++) this.mips.push(new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false }));
     const pass = (fragmentShader: string, uniforms: ShaderMaterial['uniforms'], blending: typeof NoBlending | typeof AdditiveBlending = NoBlending) =>
       new ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, blending, depthTest: false, depthWrite: false });
+    const viewProj = { value: new Matrix4() }, invViewProj = { value: new Matrix4() };
+    this.streak = pass(STREAK, {
+      tScene: { value: this.sceneRT.texture },
+      tDepth: { value: this.sceneRT.depthTexture },
+      uViewProj: viewProj,
+      uInvViewProj: invViewProj,
+    });
+    this.streak.defines = { STEPS: isPhone ? 14 : 26 };
+    this.streakBlur = pass(STREAK_BLUR, { tSrc: { value: null }, uStep: { value: new Vector2() } });
     this.reflect = pass(REFLECT, {
+      tStreak: { value: this.streakRT[0].texture },
       tScene: { value: this.sceneRT.texture },
       tDepth: { value: this.sceneRT.depthTexture },
       uSkyTex: world.uSkyTex,
@@ -224,10 +287,10 @@ export class PostFx {
       uHaze: world.uHaze,
       uFlash: world.uFlash,
       uFlashColor: world.uFlashColor,
-      uViewProj: { value: new Matrix4() },
-      uInvViewProj: { value: new Matrix4() },
+      uViewProj: viewProj,
+      uInvViewProj: invViewProj,
     });
-    this.reflect.defines = { STEPS: isPhone ? 10 : 22, REACH: '7.0' };
+    this.reflect.defines = { STEPS: isPhone ? 10 : 22, REACH: '7.0', STREAK_GAIN: '1.9' };
     this.down = pass(DOWN, { tSrc: { value: null }, uTexel: { value: new Vector2() }, uFirst: { value: 0 } });
     this.up = pass(UP, { tSrc: { value: null }, uTexel: { value: new Vector2() }, uGain: { value: 1 } }, AdditiveBlending);
     this.final = pass(FINAL, {
@@ -249,6 +312,7 @@ export class PostFx {
     const H = Math.max(1, Math.floor(h * dpr));
     this.sceneRT.setSize(W, H);
     this.wetRT.setSize(W, H);
+    for (const t of this.streakRT) t.setSize(Math.max(1, Math.round(w / 2)), Math.max(1, Math.round(h / 2)));
     // Bloom works at half CSS resolution whatever the screen density, so its reach stays the same.
     this.mips.forEach((m, i) => m.setSize(Math.max(1, Math.round(w / 2 ** (i + 1))), Math.max(1, Math.round(h / 2 ** (i + 1)))));
     this.final.uniforms.uTexel.value.set(1 / W, 1 / H);
@@ -288,6 +352,14 @@ export class PostFx {
       const u = this.reflect.uniforms;
       (u.uViewProj.value as Matrix4).multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       (u.uInvViewProj.value as Matrix4).copy(u.uViewProj.value).invert();
+      const [a, b] = this.streakRT, blur = this.streakBlur.uniforms;
+      this.pass(this.streak, a);
+      blur.tSrc.value = a.texture;
+      blur.uStep.value.set(0, 1.6 / a.height);
+      this.pass(this.streakBlur, b);
+      blur.tSrc.value = b.texture;
+      blur.uStep.value.set(0.8 / a.width, 0);
+      this.pass(this.streakBlur, a);
       this.pass(this.reflect, this.wetRT);
       lit = this.wetRT.texture;
     }

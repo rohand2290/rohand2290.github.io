@@ -397,7 +397,7 @@ function shroom(ctx: PropContext, x: number, y: number, z: number, h: number, ca
 
   if (opts.glow !== false) {
     // The glow lives under the cap, so it lights the stem and the grass around the foot.
-    lights.addLamp(ctx.islandId, f.point(0, h * 0.72, 0), capW * 1.7 + 1, propColors.shroomGlow, 1.5);
+    lights.addLamp(ctx.islandId, f.point(0, h * 0.72, 0), capW * 1.7 + 1, propColors.shroomGlow, 1.0);
     lights.addHalo(ctx.islandId, f.point(0, h - 0.1, 0), capW * 2.4 + 1, propColors.shroomGlow, 0.05, true);
   }
 }

@@ -6,7 +6,7 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Mushrooms, lighthouse roof, rocks | 4.8 | 7.1 | 1 | 0 | open |
 | 2 | Clouds and sky | 5.5 | 7.1 | 1 | 0 | open |
-| 3 | Light, shadow, color separation | 6.0 | 6.6 | 1 | 0 | open |
+| 3 | Light, shadow, color separation | 6.0 | 7.2 | 2 | 0 | open |
 | 4 | Water, waterfalls, puddles, rain | 5.2 | 6.7 | 1 | 0 | open |
 | 5 | Island composition, props, focal points | 6.3 | 7.3 | 1 | 0 | open |
 | 6 | Player, creatures, motion | 4.5 | 7.3 | 1 | 0 | open |
@@ -99,3 +99,21 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 - JS is now 249.9 KB gzipped (was 239.4), limit 300.
 - Before set `shots/r6`, accepted set `shots/r7` (all views).
 - Next round: area 3 (6.6) is now the lowest. The whole-site check follows it, after round 8.
+
+### Round 8: area 3, light, shadow, color separation. Accepted.
+
+- Change: a half-size streak pass in `postfx.ts` gathers only light sources and draws them down the wet ground, broken up by a film mask on the turf. Full mirror rays are now for water only. The key light falls back inside lamp pools, lamps level off on pale walls, and the Grove's violet glow is weaker (1.5 to 1.0).
+- Critic: new 7.2, old 6.7, "modest margin". It could not judge shimmer or sliding of the streaks in motion, ripples in the reflections, lightning, the beam sweep or neon flicker.
+- Flaws: (1) `heroside`: the warm pool is a muddy grey-brown with rusty shadows; the old, brighter gold pool was cleaner here. (2) `heroside`: streaks are straight, even bars, not broken by grass, ripples or puddles, and one pale column falls from the umbrella. (3) `arcade-desktop`: the gold streak behind the arch is a smear detached from its sign, pink neon barely colors the ground, and the right pillar merges with its shadow. Also: weak key in storm shots, with grass, banks and pines in one narrow teal range.
+- Next idea for this area: a puddle mask. Sharp, rippled reflections in distinct puddles, softer ones on stone and tile, almost none on grass. A cleaner gold pool with no rust in its shadows. Pines and banks a step away from the lawn in value. Streaks from light sources only (mark them in the scene buffer; the brightness threshold lets the umbrella through).
+- The streak pass runs on every device: check speed on a real phone.
+- Before set `shots/r7`, accepted set `shots/r8` (all views).
+
+### Whole-site check after round 8: one artist? Close (7 of 10, was 6.5).
+
+- Unified: palette, camera, mood, island construction, warm windows, buttons. Not unified: smooth glossy forms and faceted ones side by side, against blurred clouds; detail jumps from the ornate hall to near-blank boxes.
+- Doesn't fit, worst first: (1) glossy mushroom caps with smeared banding, beside flat pines [area 1]. (2) Clouds without a designed silhouette on phones, and ragged chunks at top right in clear weather [2]. (3) Knobbly smoke beads [5]. (4) Blossom like clay, on a jointed trunk [5]. (5) The hall is far finer than other buildings [5]. (6) Player like vinyl, white ring under the boots, umbrella hides the face [6]. (7) Muddy lamp pools [3]. (8) Hatched noise in the Grove stream and Arcade pond, hard-edged falls [4]. (9) Cyan network like a debug overlay [5]. (10) Lab terminal is a blank box, helix outshines the factory [5]. (11) Rowboat is crude [5]. (12) Gulls brighter than the lamp [6]. (13) Beam is a flat tan wedge [3]. (14) On phones the Grove sign reads as the Lighthouse's, the Lab sign covers the Grove's edge, and the resume name runs over the lighthouse [7]. (15) Flat circle clouds in the panel [7].
+- Conflict to settle: this critic wants broad matte facets everywhere; the last one wanted smooth curves with facets only on rock. Keep last time's rule, since the player and lighthouse follow it, and take the shared part: matte three-tone shading, no gloss, and only real light sources glow. Start with the mushrooms.
+- This critic's area scores, for reference only (not blind pairs): 1: 6.5, 2: 6, 3: 7, 4: 6.5, 5: 7, 6: 7, 7: 7.
+- Nothing to reopen: every area is still open.
+- Next round: area 4 (6.7) is now the lowest: the hatched noise in the streams and the join between stream and fall. Next whole-site check is due after round 12.

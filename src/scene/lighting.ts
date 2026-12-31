@@ -300,11 +300,8 @@ vec3 lightAt(vec3 p, vec3 n, vec3 m, float gloss, int isl, float ao, out vec3 sp
   float key = max(dot(n, uKeyDir), 0.0);
   vec3 l = mix(uGround, uSky, up) * ao;
   spec = uSky * 0.12;
-  if (key > 0.0) {
-    float s = keyShadow(p, n) * opening(p, isl);
-    l += uKey * key * s * mix(ao, 1.0, 0.5);
-    spec += uKey * s * pow(max(dot(m, normalize(uKeyDir + VIEW)), 0.0), gloss) * 0.55;
-  }
+  vec3 warm = vec3(0.0), shine = vec3(0.0);
+  float pool = 0.0;
   for (int i = 0; i < LAMP_COUNT; i++) {
     vec4 lp = uLampPos[isl * ${LAMPS} + i];
     if (lp.w <= 0.0) continue;
@@ -314,14 +311,26 @@ vec3 lightAt(vec3 p, vec3 n, vec3 m, float gloss, int isl, float ao, out vec3 sp
     float fall = (1.0 - q) * (1.0 - q) / (1.0 + 1.5 * q);
     float ndl = clamp(dot(n, normalize(d)) * 0.7 + 0.3, 0.0, 1.0) * (0.6 + 0.4 * n.y);
     vec3 lc = uLampColor[isl * ${LAMPS} + i] * fall;
-    l += lc * ndl * mix(ao, 1.0, 0.4) * 1.1;
+    warm += lc * ndl * mix(ao, 1.0, 0.4) * 1.1;
+    pool += max(lc.r, max(lc.g, lc.b)) * ndl;
     // Wet ground scatters some of the lamp in the lamp's own color, so pools are gold, not green.
     // The shine uses the smooth normal except on water: rough wet turf blurs it to one soft shape.
     float still = smoothstep(60.0, 150.0, gloss);
     vec3 tint = lc / max(max(lc.r, max(lc.g, lc.b)), 1e-4); // deepens the lamp's hue
     vec3 half_ = normalize(normalize(d) + VIEW);
-    spec += lc * tint * (0.62 * ndl * (1.0 - still) + pow(max(dot(normalize(mix(n, m, max(still, 0.12))), half_), 0.0), mix(9.0, 96.0, still)) * mix(0.3, 1.5, still));
+    shine += lc * tint * mix(vec3(1.0), tint, 0.6) * (0.56 * ndl * ao * (1.0 - still) + pow(max(dot(normalize(mix(n, m, max(still, 0.12))), half_), 0.0), mix(9.0, 96.0, still)) * mix(0.3, 1.5, still));
   }
+  // The eye adapts to a lamp: near one, the cool key falls back, so the pool keeps its own color
+  // instead of mixing to grey, and shadows crossing it stay soft. Lamps level off on pale walls.
+  float near = pool / (1.0 + pool);
+  float level = 1.0 / (1.0 + 0.45 * max(pool - 0.35, 0.0));
+  if (key > 0.0) {
+    float s = keyShadow(p, n) * opening(p, isl) * (1.0 - 0.85 * near);
+    l += uKey * key * s * mix(ao, 1.0, 0.5);
+    spec += uKey * s * pow(max(dot(m, normalize(uKeyDir + VIEW)), 0.0), gloss) * 0.55;
+  }
+  l += warm * level;
+  spec += shine * level;
   // Back light: only surfaces tipped away from the viewer catch it, so it draws edges.
   l += uRim * max(dot(n, normalize(vec3(-0.75, 0.25, -0.6))), 0.0);
   // Lightning comes from the side the bolt is on, and reaches the faces the key light misses.
@@ -429,7 +438,9 @@ void main() {
 
   #ifdef TERRAIN
   float lawn = up * step(-0.9, h);
-  reflective *= 1.0 - lawn; // turf only scatters light; mirrors are for tiles, planks and water
+  // Rain lies on the turf in a broken film. It is too rough to mirror, but lamps streak in it.
+  float film = smoothstep(0.42, 0.72, vnoise(vPos.xz * 0.75 + 3.0) * 0.7 + vnoise(vPos.xz * 2.6) * 0.3);
+  reflective = mix(reflective, uWet * (0.1 + 0.22 * film), lawn);
   // Grass: soft drifts of lighter growth. Rock: faint level strata.
   albedo = mix(albedo * (0.84 + 0.3 * vnoise(vec2(vPos.y * 3.2 + broad, 4.0))), albedo * mix(vec3(0.9, 0.96, 1.02), vec3(1.14, 1.1, 0.98), vnoise(vPos.xz * 0.32 + 5.0)), lawn);
   albedo *= 1.0 + (vnoise(vPos.xz * vec2(9.0, 9.0)) - 0.5) * 0.12 * lawn;
@@ -511,8 +522,7 @@ export function litMaterial(o: LitOptions = {}): ShaderMaterial {
   const defines: Record<string, string> = {
     TAPS: phone ? '5' : '12',
     SOFT: '1.0',
-    // Phones keep mirror reflections to the puddles.
-    REFLECT: phone ? '0.0' : '0.11',
+    REFLECT: '0.38',
     LAMP_COUNT: phone ? '4' : String(LAMPS),
   };
   if (o.box) defines.BOX = '';
