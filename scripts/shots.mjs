@@ -76,6 +76,8 @@ const SHOTS = {
   // Water up close: Campus's pond and fall, and the whole drop of the Grove's.
   pondclose: { act: closeUp('campus', 11, -0.5) },
   fallclose: { act: closeUp('grove', 17, -6) },
+  // The same view as pondclose, four frames a fifth of a second apart, to judge motion.
+  flow: { act: closeUp('campus', 7, -2.5), frames: 4 },
   // Mushrooms, lighthouse and rocks up close.
   shroomclose: { act: closeUp('grove', 11, 1.5) },
   towerclose: { act: closeUp('lighthouse', 10, 4) },
@@ -109,7 +111,10 @@ async function capture({ view, opts, name, shot }) {
   }
   await shot.act?.(page, view);
   await page.waitForTimeout(shot.settle ?? 1000);
-  await page.screenshot({ path: `${out}/${name}-${view}.jpg`, quality: 90, type: 'jpeg' });
+  for (let i = 0; i < (shot.frames ?? 1); i++) {
+    if (i) await page.waitForTimeout(200);
+    await page.screenshot({ path: `${out}/${name}${shot.frames ? i + 1 : ''}-${view}.jpg`, quality: 90, type: 'jpeg' });
+  }
   await ctx.close();
 }
 

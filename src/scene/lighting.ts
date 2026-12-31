@@ -384,9 +384,12 @@ vec2 current(vec2 p) {
   }
   if (on < 0.5) return vec2(0.0);
   float wander = vnoise(at.yx * vec2(0.9, 2.0)) - 0.5;
-  float a = vnoise(vec2((at.x + wander * 0.25) * 8.0, at.y * 1.3 - uTime * 1.5));
-  float b = vnoise(vec2(at.x * 15.0 + 9.0, at.y * 2.6 - uTime * 2.3));
-  return vec2(smoothstep(0.12, -0.12, best), smoothstep(0.6, 0.78, a * 0.62 + b * 0.38));
+  // Thin bright lines drawn out along the current, coming and going, thicker where it hugs a bank.
+  float a = vnoise(vec2((at.x + wander * 0.3) * 6.0, at.y * 0.9 - uTime * 1.3));
+  float b = vnoise(vec2(at.x * 3.0 + 9.0, at.y * 0.8 - uTime * 1.0));
+  float line = smoothstep(0.8, 0.97, 1.0 - abs(a * 2.0 - 1.0)) * smoothstep(0.4, 0.68, b);
+  float begun = smoothstep(0.5, 1.8, at.y); // still water where it leaves the pond
+  return vec2(smoothstep(0.12, -0.12, best) * begun, line);
 }
 #endif
 #ifdef BOX
@@ -450,6 +453,16 @@ void main() {
   float puddle = 0.0;
   if (lawn > 0.5 && abs(h) < 0.2) {
     pd = shore(vPos.xz);
+    // Rain stands in the dips of the lawn: clear, flat and shallow, with the turf showing through.
+    float dip = vnoise(vPos.xz * 0.44 + 9.0) * 0.8 + vnoise(vPos.xz * 1.5 + 4.0) * 0.2;
+    float stand = smoothstep(0.735, 0.752, dip + 0.3 * (uWet - 1.0)) * smoothstep(-0.45, -0.7, pd) * smoothstep(0.35, 0.2, texture2D(uGroundMap, (vPos.xz - uGroundRect.xy) * uGroundRect.z).g);
+    float shelf = smoothstep(0.67, 0.73, dip) * (1.0 - stand);
+    albedo *= 1.0 - 0.22 * shelf * uWet;
+    albedo = mix(albedo, albedo * 0.45 + vec3(0.004, 0.02, 0.03), stand);
+    albedo += vec3(0.022, 0.04, 0.045) * stand * smoothstep(0.78, 0.745, dip + 0.3 * (uWet - 1.0)); // the skin of the water at its edge
+    m = normalize(mix(m, vec3(0.0, 1.0, 0.0), stand));
+    gloss = mix(gloss, 130.0, stand);
+    reflective = max(reflective, stand * 0.68);
     if (pd > -0.7) {
       vec2 e = vec2(0.12, 0.0);
       vec2 inward = vec2(shore(vPos.xz + e.xy) - shore(vPos.xz - e.xy), shore(vPos.xz + e.yx) - shore(vPos.xz - e.yx)) / 0.24;
@@ -457,7 +470,8 @@ void main() {
       puddle = smoothstep(-0.01, 0.035, pd);
       // The bank: turf breaks into bare wet earth that dips toward the water, so one side faces
       // the light and the other turns from it.
-      float bank = smoothstep(-0.3, -0.12, pd) * (1.0 - puddle);
+      float reach = 0.1 + 0.42 * smoothstep(0.25, 0.8, vnoise(vPos.xz * 0.9 + 21.0)); // turf overhangs in places, and slumps in others
+      float bank = smoothstep(-reach, -reach * 0.4, pd) * (1.0 - puddle);
       float grit = vnoise(vPos.xz * 14.0);
       albedo = mix(albedo, vec3(0.075, 0.058, 0.084) * (0.7 + 0.7 * grit), bank * 0.85);
       albedo *= 1.0 - 0.5 * smoothstep(-0.12, 0.0, pd) * (1.0 - puddle);
@@ -469,7 +483,7 @@ void main() {
       water *= 1.0 - 0.6 * shaded;
       if (puddle > 0.0) run = current(vPos.xz);
       water = mix(water, vec3(0.05, 0.2, 0.24), run.x * 0.45);
-      water += vec3(0.32, 0.47, 0.52) * run.x * run.y * 0.75;
+      water += vec3(0.32, 0.47, 0.52) * run.x * run.y * 0.8;
       // A bright thread where the water laps the earth.
       water += vec3(0.09, 0.16, 0.18) * smoothstep(0.06, 0.02, pd) * (0.4 + 0.6 * vnoise(vPos.xz * 4.0 + uTime * 0.25));
       albedo = mix(albedo, water, puddle);

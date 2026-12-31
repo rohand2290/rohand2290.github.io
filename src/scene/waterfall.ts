@@ -45,20 +45,31 @@ void main() {
   // Water speeds up as it drops, so the pattern stretches.
   float run = pow(max(s, 0.0), mix(1.0, 0.8, smoothstep(0.0, 0.3, fall)));
   float t = uTime * 2.4;
-  float strands = vnoise(vec2(x * 3.6 + 3.0, run * 0.75 - t));
-  float threads = vnoise(vec2(x * 9.0 + 11.0, run * 1.1 - t * 1.35));
-  float flow = strands * 0.62 + threads * 0.38;
+  float sway = (vnoise(vec2(run * 0.5 - t * 0.4, 7.0)) - 0.5) * 0.35 * fall;
+  float strands = vnoise(vec2((x + sway) * 3.2 + 3.0, run * 0.55 - t));
+  float threads = vnoise(vec2((x + sway) * 11.0 + 11.0, run * 0.8 - t * 1.25));
+  // Water falls in pulses: rounded clumps that chase each other down.
+  float clump = vnoise(vec2(x * 1.7 + 20.0, run * 1.3 - t * 1.1));
+  float flow = strands * 0.4 + threads * 0.32 + clump * 0.28;
   float edge = 1.0 - abs(x);
   // Foam: where it breaks over the lip, along both edges, and more of it the farther it falls.
-  float lip = smoothstep(0.0, 0.03, fall) * (1.0 - smoothstep(0.03, 0.2, fall));
-  float foam = smoothstep(0.56, 0.74, flow + lip * 0.3 + fall * 0.12 + (1.0 - smoothstep(0.0, 0.4, edge)) * 0.16);
-  vec3 col = mix(uDeep, uLight, smoothstep(0.25, 0.7, flow));
-  col = mix(col, uFoam, foam * 0.85);
+  float over = smoothstep(0.0, 0.13, fall + (threads - 0.5) * 0.09 * smoothstep(0.0, 0.02, fall));
+  float foam = smoothstep(0.42, 0.66, flow + over * 0.02 + fall * 0.22 + (1.0 - smoothstep(0.0, 0.5, edge)) * 0.2) * over;
+  // On the level it is the stream's own water; it turns pale only as it goes over.
+  vec3 col = mix(vec3(0.05, 0.2, 0.24), mix(uDeep, uLight, 0.45 + 0.55 * smoothstep(0.25, 0.65, flow)), over);
+  float line = smoothstep(0.78, 0.97, 1.0 - abs(vnoise(vec2(x * 2.4 + 4.0, s * 0.9 - uTime * 1.3)) * 2.0 - 1.0));
+  col = mix(col, uFoam, line * 0.55 * (1.0 - over));
+  col = mix(col, uFoam, foam * 0.8);
+  // A gleam where the sheet bends over the edge, broken by the strands.
+  float bend = smoothstep(0.0, 0.004, fall) * (1.0 - smoothstep(0.01, 0.045, fall));
+  col = mix(col, uFoam * 1.15, bend * smoothstep(0.25, 0.7, threads) * 0.3);
+  // Rounded: the sheet turns from the light toward its sides.
+  col *= mix(1.0, 0.72 + 0.34 * smoothstep(0.0, 0.7, edge), over);
   vec3 light = uSky + uKey * max(dot(normalize(vN), uKeyDir), 0.0) * 0.8 + uFlashColor * uFlash;
   col *= light;
   col += uFoam * pow(flow, 5.0) * 0.25;
   // The sheet tears into strands and then into spray.
-  float a = smoothstep(0.0, 0.16, edge + (strands - 0.5) * 0.35 * smoothstep(0.05, 0.6, fall));
+  float a = smoothstep(0.0, 0.2, edge + (threads * 0.6 + clump * 0.4 - 0.62) * 0.7 * smoothstep(0.02, 0.4, fall));
   a *= mix(0.94, smoothstep(0.25, 0.75, flow + 0.35 * (1.0 - fall)), smoothstep(0.1, 0.5, fall));
   // Strands part company, then break up into falling drops that thin out to nothing.
   float drops = vnoise(vec2(x * 17.0 + 5.0, run * 1.9 - t * 1.7));
@@ -107,7 +118,7 @@ void main() {
   float d = length(vQ);
   float n = vnoise(vQ * 1.6 + vR * 40.0 + uTime * 0.15);
   float a = smoothstep(1.0, 0.1, d + (n - 0.5) * 0.7) * vA;
-  gl_FragColor = vec4(uFoam * (uSky * 1.3 + 0.12 + uFlashColor * uFlash), a * 0.075);
+  gl_FragColor = vec4(uFoam * (uSky * 1.3 + 0.12 + uFlashColor * uFlash), a * 0.115);
 }`;
 
 export interface WaterfallSpec {
@@ -118,7 +129,7 @@ export interface WaterfallSpec {
 }
 
 const FALL = 10;
-const MIST_PER_FALL = 16;
+const MIST_PER_FALL = 22;
 
 export class Waterfalls {
   readonly group = new Group();
@@ -169,7 +180,7 @@ export class Waterfalls {
       const n = new Vector3().crossVectors(next.clone().sub(prev), side).normalize();
       if (n.dot(out) + n.y < 0) n.negate();
       const half = (w / 2) * (fall > 0 ? 0.92 + fall * 0.75 : 0.5 + 0.38 * Math.min(1, s / 1.2));
-      const COLS = 4;
+      const COLS = 8;
       for (let c = 0; c <= COLS; c++) {
         const x = (c / COLS) * 2 - 1;
         // Bowed across, so the sheet has a rounded front.

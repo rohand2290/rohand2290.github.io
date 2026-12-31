@@ -7,7 +7,7 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 | 1 | Mushrooms, lighthouse roof, rocks | 4.8 | 7.1 | 1 | 0 | open |
 | 2 | Clouds and sky | 5.5 | 7.1 | 1 | 0 | open |
 | 3 | Light, shadow, color separation | 6.0 | 7.2 | 2 | 0 | open |
-| 4 | Water, waterfalls, puddles, rain | 5.2 | 6.7 | 1 | 0 | open |
+| 4 | Water, waterfalls, puddles, rain | 5.2 | 6.3 | 2 | 0 | open |
 | 5 | Island composition, props, focal points | 6.3 | 7.3 | 1 | 0 | open |
 | 6 | Player, creatures, motion | 4.5 | 7.3 | 1 | 0 | open |
 | 7 | Interface and phones | 6.2 | 6.9 | 1 | 0 | open |
@@ -117,3 +117,13 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 - This critic's area scores, for reference only (not blind pairs): 1: 6.5, 2: 6, 3: 7, 4: 6.5, 5: 7, 6: 7, 7: 7.
 - Nothing to reopen: every area is still open.
 - Next round: area 4 (6.7) is now the lowest: the hatched noise in the streams and the join between stream and fall. Next whole-site check is due after round 12.
+
+### Round 9: area 4, water, waterfalls, puddles, rain. Accepted, narrowly.
+
+- Change: rain puddles in the dips of the lawn that mirror what stands over them. Water reflections use fixed rays refined onto the surface, so the hatched noise is gone. Thin flow lines in place of white smears, banks of uneven width, smoother bends before the Grove and Campus falls. Falls keep the stream's color until the lip, more mist below, no grass in the falls.
+- Critic: new 6.3, old 5.8, "narrowly". The score is below round 3's 6.7: a different, harsher critic (it gave the old version 5.8), so scores between rounds are not directly comparable. It could not judge flow speed, looping, shimmer, flicker of reflections as the view moves, or the bottom of the falls.
+- Flaws: (1) `fallclose`, `grove`: reflections of mushroom caps are flat, ragged lilac patches that look like missing textures, in puddles and mid-stream. (2) `flow3`, `flow4`: the stream ends in a rounded outlined lip on top of a separate fall strip, and white starts at a hard horizontal line. The old version's join was better. (3) `pondclose`: puddles look like cut-out decals (boomerang shape, big flat blue sheet), with no damp margin or depth, and turn into grey patches in clear weather. Also: white flow lines are thin and angular, like vectors.
+- Next idea for this area: fade reflections with distance and angle, blur them, and break them with ripples. Blend puddles through a dark wet margin, and dry them up in clear weather. Run the stream's own shader over the lip, or draw stream and fall as one ribbon, so there is one surface. Softer, wider flow lines.
+- New shot: `flow` (four frames, a fifth of a second apart). JS 251.6 KB gzipped.
+- Before set `shots/r8`, accepted set `shots/r9` (all views).
+- Next round: area 4 (6.3) is still the lowest, so it goes again.

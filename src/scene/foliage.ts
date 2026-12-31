@@ -75,6 +75,8 @@ export function growFoliage(spec: WorldSpec, islands: Map<string, IslandRecord>,
     for (let i = 0; i < around; i++) {
       const θ = (i / around) * Math.PI * 2 + r() * 0.05;
       const { edge, mid, lip } = island.rimAt(θ);
+      const spills = (isl.waterfalls ?? []).some((wf) => Math.abs(Math.atan2(Math.sin(θ - (wf.angle * Math.PI) / 180), Math.cos(θ - (wf.angle * Math.PI) / 180))) < 0.16);
+      if (spills) continue;
       const isBridge = grid.islands.size && mid.y - y < 0.09 && r() < 0.6;
       if (isBridge || r() < 0.25) continue;
       const u = r();

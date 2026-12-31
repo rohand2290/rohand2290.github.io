@@ -162,21 +162,28 @@ void main() {
   const int rays = 3;
   vec3 sum = vec3(0.0);
   for (int n = 0; n < rays; n++) {
-    // Evenly spread offsets (interleaved gradient noise, one share per ray) blur instead of speckling.
-    float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + float(n) / float(rays));
-    vec2 blade = (vec2(vnoise(p.xz * 4.5), vnoise(p.zx * 4.5 + 7.1)) - 0.5) * 0.1 + (vec2(grain, fract(grain * 2.0 + float(n) * 0.618)) - 0.5) * 0.05;
+    // The same three rays for every pixel, a hair apart, so the image is soft but never grainy.
+    float share = (float(n) - 1.0) / 3.0;
     vec2 swell = rip * 0.13 + (vec2(vnoise(p.xz * 2.2 + uTime * 0.7), vnoise(p.zx * 2.2 - uTime * 0.6)) - 0.5) * 0.05;
-    vec2 rough = mix(blade, swell, water);
+    vec2 rough = swell + vec2(share, -share) * 0.03;
     vec3 ray = normalize(vec3(-1.0 + rough.x, 1.0, -1.0 + rough.y));
     vec3 mirror = texture2D(uSkyTex, vec2(vUv.x + rough.x * 0.2, 0.98 - vUv.y * 0.35 + rough.y * 0.1)).rgb * vec3(1.3, 2.3, 2.5) + vec3(0.03, 0.075, 0.1);
     for (int i = 0; i < STEPS; i++) {
-      float t = stride * (float(i) + 0.6 + mix(1.0, 0.9, water) * (grain - 0.5));
+      float t = stride * (float(i) + 0.6 + share);
       vec3 q = (uViewProj * vec4(p + ray * t, 1.0)).xyz * 0.5 + 0.5;
       if (q.y > 1.0) break;
       float gap = q.z - texture2D(tDepth, q.xy).r;
       if (gap > 0.0001 && gap < 0.0036) {
+        // Close in on the surface, or the image would step with the stride.
+        float a = t - stride, b = t;
+        for (int j = 0; j < 4; j++) {
+          float mid = (a + b) * 0.5;
+          vec3 m = (uViewProj * vec4(p + ray * mid, 1.0)).xyz * 0.5 + 0.5;
+          if (m.z - texture2D(tDepth, m.xy).r > 0.0001) { b = mid; q = m; } else a = mid;
+        }
+        if (q.z - texture2D(tDepth, q.xy).r > 0.0009) continue; // it slipped behind an edge
         // Dark things barely show in water this shallow; lamps, windows and glowing caps do.
-        vec3 hit = min(texture2D(tScene, q.xy).rgb, vec3(mix(1.2, 1.7, water)));
+        vec3 hit = min(texture2D(tScene, q.xy).rgb, vec3(mix(1.2, 1.7, water))) * vec3(0.66, 0.74, 0.78);
         hit = mix(hit, max(hit, mirror * 0.85), water);
         mirror = mix(hit, mirror, smoothstep(0.55, 1.0, t / REACH));
         break;
