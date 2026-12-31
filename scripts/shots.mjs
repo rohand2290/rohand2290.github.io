@@ -1,0 +1,100 @@
+// Captures the site for before/after comparison.
+//   npm run shots -- <label> [shot,shot,...]
+// Writes shots/<label>/<shot>-{desktop,phone}.jpg and exits 1 on any console error.
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright';
+import { createServer } from 'vite';
+
+const [label = 'latest', only] = process.argv.slice(2);
+const want = only ? only.split(',') : null;
+const out = `shots/${label}`;
+mkdirSync(out, { recursive: true });
+
+const server = await createServer({ server: { port: 5199, strictPort: false }, logLevel: 'error' });
+await server.listen();
+const base = server.resolvedUrls.local[0];
+// Real GPU where there is one; headless frame rates still mean nothing.
+const browser = await chromium.launch({ channel: 'chromium', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+
+const VIEWS = {
+  desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
+  phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+};
+
+/** Fill the screen with one island, UI hidden. `span` is how many world units fit across the short side. */
+const closeUp = (id, span, up = 1.5) => async (page) => {
+  await page.addStyleTag({ content: '#app{visibility:hidden}' });
+  await page.evaluate(([id, span, up]) => {
+    const w = window.__world;
+    const i = w.islands.get(id);
+    const s = Math.min(innerWidth, innerHeight) / span;
+    const p = i.top.clone();
+    p.y += up;
+    w.stopFollowing();
+    w.iso.maxScale = 200;
+    const r = Math.SQRT1_2, u = 1 / Math.sqrt(6);
+    w.iso.animateTo([(p.x - p.z) * r, (-p.x + 2 * p.y - p.z) * u, s], 0);
+    w.focusOn?.(innerHeight / 2, true);
+  }, [id, span, up]);
+};
+
+const SHOTS = {
+  overview: {},
+  lab: { hash: '#lab' },
+  grove: { act: closeUp('grove', 22) },
+  lighthouse: { act: closeUp('lighthouse', 16, 3) },
+  // Extras, for judging the rest of the world.
+  arcade: { act: closeUp('arcade', 16) },
+  campus: { act: closeUp('campus', 16) },
+  labclose: { act: closeUp('lab', 17) },
+  prompt: {
+    act: async (page, view) => {
+      if (view === 'phone') return void (await page.evaluate(() => window.__player.walkTo(window.__player.sign('campus').stand)));
+      await page.evaluate(() => window.__player.walkTo(window.__player.sign('campus').stand));
+      await page.waitForTimeout(3500);
+    },
+  },
+  flash: { act: async (page) => page.evaluate(() => (window.__strike(), new Promise((r) => setTimeout(r, 160)))), settle: 0 },
+  clear: { act: async (page) => (await page.locator('#weather-toggle').click(), page.locator('#weather-toggle').click()) },
+  panel: { hash: '#lab/roche' },
+  resume: { path: 'resume/', static: true },
+};
+
+const errors = [];
+const jobs = Object.entries(VIEWS).flatMap(([view, opts]) =>
+  Object.entries(SHOTS)
+    .filter(([name]) => !want || want.includes(name))
+    .map(([name, shot]) => ({ view, opts, name, shot })),
+);
+
+async function capture({ view, opts, name, shot }) {
+  const ctx = await browser.newContext(opts);
+  const page = await ctx.newPage();
+  const report = (text) => errors.push(`${name}-${view}: ${text}`);
+  page.on('console', (m) => ['error', 'warning'].includes(m.type()) && report(`${m.text()} ${m.location().url}`));
+  page.on('pageerror', (e) => report(e.message));
+  // Pages share the GPU here, so slow frames say nothing about the site: keep full quality.
+  await page.addInitScript(() => (window.__fullQuality = true));
+  await page.goto(base + (shot.path ?? '') + (shot.hash ?? ''));
+  if (!shot.static) {
+    await page.waitForFunction(() => window.__world && document.querySelector('#world.ready'), null, { timeout: 30000 });
+    await page.waitForTimeout(1500);
+  }
+  await shot.act?.(page, view);
+  await page.waitForTimeout(shot.settle ?? 1000);
+  await page.screenshot({ path: `${out}/${name}-${view}.jpg`, quality: 90, type: 'jpeg' });
+  await ctx.close();
+}
+
+// A few pages at a time: quick, without starving any one of frames.
+await Promise.all(Array.from({ length: 4 }, async () => {
+  while (jobs.length) await capture(jobs.shift());
+}));
+await browser.close();
+await server.close();
+if (errors.length) {
+  console.log([...new Set(errors)].join('\n'));
+  process.exit(1);
+}
+console.log(`shots saved to ${out}, no console errors`);
+process.exit(0);
