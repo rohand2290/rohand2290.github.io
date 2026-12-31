@@ -334,7 +334,7 @@ uniform vec4 uPuddles[${MAX_PUDDLES}];
 /** 1 inside a puddle, 0 outside, with an uneven shoreline. */
 float puddleAt(vec2 p) {
   float m = 0.0;
-  float edge = (vnoise(p * 1.7) - 0.5) * 0.55 + (vnoise(p * 4.1 + 9.0) - 0.5) * 0.2;
+  float edge = (vnoise(p * 1.1) - 0.5) * 0.4;
   for (int i = 0; i < ${MAX_PUDDLES}; i++) {
     if (uPuddles[i].z <= 0.0) continue;
     m = max(m, 1.0 - length((p - uPuddles[i].xy) * vec2(0.85, 1.1)) / uPuddles[i].z + edge);
@@ -405,6 +405,11 @@ void main() {
   // Sloped facets would flash as whole plates, so the strong sheen is kept for level ground.
   col += spec * wet * mix(0.14, 0.42, smoothstep(0.93, 0.995, n.y)) * mix(ao, 1.0, 0.3);
   col += albedo * uGlow;
+  #ifdef TERRAIN
+  // Cloud light caught by the rock, strongest under the lip: this is what cuts each island out of the sky.
+  col += albedo * vec3(0.62, 0.74, 1.0) * (1.0 - lawn) * (0.35 + 0.95 * exp(min(h, 0.0) * 0.55));
+  col *= 1.0 + 0.16 * lawn;
+  #endif
   col = air(col, vPos, h);
   #ifdef TERRAIN
   // The undersides dissolve into the sky that is really behind them.

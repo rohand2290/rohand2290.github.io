@@ -108,6 +108,7 @@
       "phonePosition": [4, 0, -4],
       "footprint": 16,
       "label": [9.6, -3, 6],
+      "phoneLabel": [13, -3, 1.6],
       "props": [
         {
           "type": "graph-sculpture",
@@ -269,7 +270,7 @@
       "name": "Lighthouse",
       "resumeSection": "Writing and contact",
       "position": [31, -1, -5],
-      "phonePosition": [29, -1, 18],
+      "phonePosition": [31, -1, 14.5],
       "footprint": 10,
       "label": [5.6, -3, 5.6],
       "props": [
@@ -287,7 +288,7 @@
         },
         {
           "type": "lookout",
-          "at": [-0.2, 3.7]
+          "at": [-0.2, 4.7]
         },
         {
           "type": "rowboat",
@@ -309,7 +310,7 @@
           "at": [0, 0],
           "points": [
             [0.2, 1.4],
-            [-0.2, 3.5]
+            [-0.2, 4.5]
           ]
         },
         {

@@ -14,7 +14,7 @@ npm run preview
 All copy lives in `content/`; no code changes needed.
 
 - `content/site.json`: name, full name, tagline.
-- `content/islands.json`: islands (position, footprint, label anchor, props) and bridges (weight 1–3).
+- `content/islands.json`: islands (position, phone position, footprint, label anchor, props) and bridges (weight 1–3).
 - `content/<island>/<item>.md`: one note per file. Front matter feeds the note card, and the body feeds the
   Read note panel. Add a file to add an item; `order` sorts items. Links whose href is still a
   `[PLACEHOLDER]` show as dashed, unclickable buttons until you fill them in.
@@ -36,7 +36,8 @@ room reverb and a limiter. Opening cues rise and closing cues fall. Tune them in
 src/
   main.ts           wires the HTML layer, input, routing; lazy-loads the 3D world
   scene/            camera.ts (fixed iso ortho), voxels.ts (instanced batches), islands.ts, bridges.ts, props/
-  weather/          rain.ts (GPU streaks), lightning.ts, lights.ts (glows, smoke, beam, ripples), mist.ts, audio.ts
+                    lighting.ts (shared material, shadows, lamps), sky.ts (clouds), postfx.ts (reflections, bloom, tone), foliage.ts, waterfall.ts
+  weather/          rain.ts (GPU streaks), lightning.ts, lights.ts (lamps, smoke, beam, puddles), audio.ts
   ui/               labels.ts, note.ts (note + Read panel), nav.ts, header.ts, router.ts
   content/          load.ts (browser), frontmatter.ts (shared with the build), types.ts
 plugins/resume.ts   builds /resume/index.html

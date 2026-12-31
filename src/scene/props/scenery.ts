@@ -223,7 +223,7 @@ export function cottage(ctx: PropContext, p: Vector3) {
     const [sx, sz] = along === 'x' ? [ww, 0.05] : [0.05, ww];
     const [gx, gz] = along === 'x' ? [0, 0.02] : [0.02, 0];
     solid.box(x, wy, z, sx + (along === 'x' ? 0.12 : 0), hh + 0.12, sz + (along === 'z' ? 0.12 : 0), frame);
-    emissive.box(x + gx, wy, z + gz, sx, hh, sz, palette.warmLight);
+    emissive.box(x + gx, wy, z + gz, sx, hh, sz, mix(palette.warmLight, wood, 0.4));
     solid.box(x + gx * 2, wy, z + gz * 2, along === 'x' ? 0.05 : 0.04, hh, along === 'z' ? 0.05 : 0.04, frame);
   };
   pane(p.x + 0.45, p.y + 0.86, p.z + d / 2 + 0.02, 'x', 0.56, 0.44);
@@ -232,8 +232,8 @@ export function cottage(ctx: PropContext, p: Vector3) {
   solid.standing(p.x - 0.65, y + 0.25, p.z - 0.4, 0.3, 1.05, 0.3, stone);
   solid.standing(p.x - 0.65, y + 1.3, p.z - 0.4, 0.38, 0.1, 0.38, frame);
   lights.addSmokeSource(new Vector3(p.x - 0.65, y + 1.5, p.z - 0.4));
-  lights.addLamp(ctx.islandId, at(p, 0.45, 0.9, d / 2 + 0.7), 3.4, palette.warmLight, 1.7);
-  lights.addLamp(ctx.islandId, at(p, w / 2 + 0.7, 0.9, 0), 3, palette.warmLight, 1.4);
+  lights.addLamp(ctx.islandId, at(p, 0.45, 0.9, d / 2 + 0.7), 3, palette.warmLight, 1.0);
+  lights.addLamp(ctx.islandId, at(p, w / 2 + 0.7, 0.9, 0), 2.6, palette.warmLight, 0.8);
 }
 
 /** A timber lookout built out over the island's edge, along +z, with a rail and a hanging lantern. */
@@ -276,7 +276,10 @@ export function rowboat(ctx: PropContext, p: Vector3) {
   // Pale gunwale on the grass and a keel along the top.
   lay('octagon', 0, 0.05, 1.5, 1.04, 0.12, 1, trim);
   turned(ctx.solid, at(p, 0, 0.49, 0), new Vector3(1.5, 0.08, 0.09), new Euler(0, yaw, 0), trim);
-  ctx.solid.beam(at(p, 0.75, 0.03, 0.95), at(p, 0.0, 0.5, 0.12), 0.06, wood);
+  // Its oar, laid in the grass alongside.
+  const oar = at(p, 0, 0.05, 0).add(new Vector3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(0.8));
+  ctx.solid.beam(oar.clone().addScaledVector(along, -0.8), oar.clone().addScaledVector(along, 0.6), 0.06, wood);
+  turned(ctx.solid, oar.clone().addScaledVector(along, 0.8), new Vector3(0.46, 0.05, 0.17), new Euler(0, yaw, 0), wood);
 }
 
 /** Big faceted boulders in a loose group. */

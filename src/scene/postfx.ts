@@ -109,7 +109,7 @@ void main() {
   vec2 rip = water > 0.0 ? ripples(p.xz) * water : vec2(0.0);
   float stride = REACH / float(STEPS);
   // Wet grass scatters the reflection, so it averages a few rays; standing water wobbles one.
-  int rays = water > 0.5 ? 1 : 4;
+  int rays = water > 0.5 ? 3 : 4;
   vec3 sum = vec3(0.0);
   for (int n = 0; n < rays; n++) {
     float grain = hash21(gl_FragCoord.xy + 0.37 + float(n) * 17.3);
@@ -119,12 +119,15 @@ void main() {
     vec3 ray = normalize(vec3(-1.0 + rough.x, 1.0, -1.0 + rough.y));
     vec3 mirror = texture2D(uSkyTex, vec2(vUv.x + rough.x * 0.2, 0.98 - vUv.y * 0.35 + rough.y * 0.1)).rgb * vec3(1.3, 2.3, 2.5) + vec3(0.03, 0.075, 0.1);
     for (int i = 0; i < STEPS; i++) {
-      float t = stride * (float(i) + 0.6 + mix(1.0, 0.5, water) * (grain - 0.5));
+      float t = stride * (float(i) + 0.6 + mix(1.0, 0.9, water) * (grain - 0.5));
       vec3 q = (uViewProj * vec4(p + ray * t, 1.0)).xyz * 0.5 + 0.5;
       if (q.y > 1.0) break;
       float gap = q.z - texture2D(tDepth, q.xy).r;
       if (gap > 0.0001 && gap < 0.0036) {
-        mirror = mix(min(texture2D(tScene, q.xy).rgb, vec3(mix(1.2, 3.0, water))), mirror, smoothstep(0.55, 1.0, t / REACH));
+        // Dark things barely show in water this shallow; lamps, windows and glowing caps do.
+        vec3 hit = min(texture2D(tScene, q.xy).rgb, vec3(mix(1.2, 3.0, water)));
+        hit = mix(hit, max(hit, mirror * 0.85), water);
+        mirror = mix(hit, mirror, smoothstep(0.55, 1.0, t / REACH));
         break;
       }
     }

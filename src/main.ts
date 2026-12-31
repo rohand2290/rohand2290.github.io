@@ -128,7 +128,10 @@ function syncLightning() {
   lightning.setEnabled(!!world && state.weather === 'storm' && !state.reduced);
 }
 
+let navHeight = 0;
 function measureChrome() {
+  const navRect = navEl.getBoundingClientRect();
+  navHeight = navRect.height ? window.innerHeight - navRect.top : 0; // 0 while an open sheet hides it
   const root = document.documentElement.style;
   root.setProperty('--header-h', `${Math.round(header.getBoundingClientRect().bottom)}px`);
   root.setProperty('--nav-h', `${Math.round(window.innerHeight - navEl.getBoundingClientRect().top)}px`);
@@ -441,9 +444,10 @@ async function boot() {
   player = new Player(world, worldSpec, state.reduced);
   player.onFootfall = (surface) => sound.play(surface === 'plank' ? 'stepPlank' : surface === 'puddle' ? 'stepPuddle' : 'stepGrass');
   world.onFrame = () => {
+    const floor = window.innerHeight - navHeight;
     for (const [id, island] of world!.islands) {
       const p = world!.project(island.labelAnchor);
-      labels.place(id, p.x, p.y);
+      labels.place(id, p.x, p.y, floor);
     }
     updateHint();
     fadeEl.style.opacity = String(player?.controller.fadeLevel ?? 0);
