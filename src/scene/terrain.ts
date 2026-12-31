@@ -197,7 +197,7 @@ export function buildTerrain(t: TerrainBatch, o: TerrainOptions): TerrainResult 
   // Patchy grass: low-frequency blend toward the speck green, plus per-facet jitter.
   const patch = ringNoise(rand, [1, 2, 3]);
   const grass = (k: number, ring: number) =>
-    tint(palette.grassWet, rand, 0.045, palette.grassSpeck, Math.max(0, patch(angles[k] * (1 + ring * 0.35) + ring) - 0.45) * 0.9);
+    tint(palette.grassWet, rand, ring > 2 ? 0.035 : 0.008, palette.grassSpeck, ring > 2 ? Math.max(0, patch(angles[k]) - 0.45) * 0.5 : 0);
   const centerP = at(0, 0, -0.02);
   for (let k = 0; k < N; k++) t.tri(centerP, interior[0][(k + 1) % N], interior[0][k], grass(k, 0));
   stitch(t, interior[0], interior[1], (k) => grass(k, 1));

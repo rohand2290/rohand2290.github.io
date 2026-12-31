@@ -84,8 +84,6 @@ export function buildIsland(
   const ctx = { solid, emissive, glow, lights, islandId: spec.id, origin: top };
   for (const prop of spec.props) buildProp(ctx, prop);
 
-  lights.addSplashArea(top, s);
-
   const half = s / 2 + maxRim;
   return {
     spec,

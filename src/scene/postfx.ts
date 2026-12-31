@@ -2,6 +2,7 @@ import {
   AdditiveBlending,
   DepthTexture,
   HalfFloatType,
+  Matrix4,
   NoBlending,
   ShaderMaterial,
   UnsignedIntType,
@@ -59,6 +60,75 @@ void main() {
   gl_FragColor = vec4(c * uGain, 1.0);
 }`;
 
+/**
+ * Reflections on wet ground. From this fixed isometric view a ray bounced off level ground always
+ * travels straight up the screen, so a short march through the depth buffer finds what it hits.
+ * The scene's alpha channel says how matte each pixel is.
+ */
+const REFLECT = /* glsl */ `
+uniform sampler2D tScene;
+uniform sampler2D tDepth;
+uniform sampler2D uSkyTex;
+uniform mat4 uViewProj;
+uniform mat4 uInvViewProj;
+uniform float uTime;
+uniform float uRain;
+uniform vec3 uFlashColor;
+uniform vec3 uHaze;
+uniform float uFlash;
+varying vec2 vUv;
+${NOISE_GLSL}
+/** Rings from raindrops: each cell of a loose grid gets a drop at its own time and place. */
+vec2 ripples(vec2 p) {
+  vec2 n = vec2(0.0);
+  for (int k = 0; k < 2; k++) {
+    vec2 q = p * (k == 0 ? 2.1 : 3.3) + float(k) * 5.7;
+    vec2 cell = floor(q);
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+      vec2 c = cell + vec2(float(i), float(j));
+      float r = hash21(c + float(k) * 13.0);
+      float t = uTime * (0.7 + 0.3 * r) + r * 7.0;
+      float life = fract(t);
+      vec2 at = c + vec2(hash21(c + floor(t)), hash21(c + floor(t) + 3.3));
+      vec2 d = q - at;
+      float dist = length(d);
+      float ring = (dist - life * 1.1) * 14.0;
+      n += d / max(dist, 0.02) * sin(ring) * exp(-ring * ring * 0.16) * (1.0 - life) * (1.0 - life);
+    }
+  }
+  return n * uRain;
+}
+void main() {
+  vec4 s = texture2D(tScene, vUv);
+  float k = 1.0 - s.a;
+  if (k < 0.012) { gl_FragColor = vec4(s.rgb, 1.0); return; }
+  float z = texture2D(tDepth, vUv).r;
+  vec3 p = (uInvViewProj * vec4(vec3(vUv, z) * 2.0 - 1.0, 1.0)).xyz;
+  float water = smoothstep(0.4, 0.7, k);
+  vec2 rip = water > 0.0 ? ripples(p.xz) * water : vec2(0.0);
+  float grain = hash21(gl_FragCoord.xy + 0.37);
+  // Wet grass scatters the reflection; standing water only wobbles it.
+  vec2 rough = mix((vec2(vnoise(p.xz * 4.5), vnoise(p.zx * 4.5 + 7.1)) - 0.5) * 0.14 + (vec2(grain, hash21(gl_FragCoord.yx + 7.1)) - 0.5) * 0.12, rip * 0.16 + (vec2(vnoise(p.xz * 3.0 + uTime * 0.7), vnoise(p.zx * 3.0 - uTime * 0.6)) - 0.5) * 0.05, water);
+  vec3 ray = normalize(vec3(-1.0 + rough.x, 1.0, -1.0 + rough.y));
+  vec3 mirror = texture2D(uSkyTex, vec2(vUv.x + rough.x * 0.2, 0.98 - vUv.y * 0.35 + rough.y * 0.1)).rgb * vec3(1.0, 1.9, 2.1) + vec3(0.01, 0.035, 0.05);
+  float stride = REACH / float(STEPS);
+  for (int i = 0; i < STEPS; i++) {
+    float t = stride * (float(i) + 0.6 + mix(0.25, 0.5, water) * (grain - 0.5));
+    vec3 q = (uViewProj * vec4(p + ray * t, 1.0)).xyz * 0.5 + 0.5;
+    if (q.y > 1.0) break;
+    float gap = q.z - texture2D(tDepth, q.xy).r;
+    if (gap > 0.0001 && gap < 0.0036) {
+      mirror = mix(min(texture2D(tScene, q.xy).rgb, vec3(3.0)), mirror, smoothstep(0.55, 1.0, t / REACH));
+      break;
+    }
+  }
+  // Wet grass only adds light; water replaces what is under it.
+  vec3 c = mix(s.rgb + max(mirror - uHaze, 0.0) * k * 1.5, mix(s.rgb, mirror, k * 0.8), water);
+  // The rings themselves catch the sky.
+  c += (vec3(0.30, 0.38, 0.46) + uFlashColor * uFlash) * max(dot(rip, vec2(-0.6, -0.5)), 0.0) * 0.55;
+  gl_FragColor = vec4(c, 1.0);
+}`;
+
 const FINAL = /* glsl */ `
 uniform sampler2D tScene;
 uniform sampler2D tBloom;
@@ -96,7 +166,7 @@ void main() {
   c = mix(c, sky.rgb * 1.5, sky.a * 0.28);
   vec2 v = (vUv - vec2(0.5, 0.52)) * vec2(mix(1.0, uAspect, 0.35), 1.0);
   c *= mix(1.0, 0.55, smoothstep(0.35, 0.95, length(v) * 1.25));
-  c = pow(filmic(c), vec3(1.0 / 2.2));
+  c = pow(filmic(c * 1.18), vec3(1.0 / 2.2));
   // A touch more contrast around the middle, then grain, which also hides banding in the sky.
   c = mix(c, c * c * (3.0 - 2.0 * c), 0.16);
   c += (hash21(gl_FragCoord.xy + uSeed) - 0.5) * 0.022;
@@ -112,7 +182,13 @@ export class PostFx {
   private focus = 0.5;
   private focusTarget = 0.5;
 
+  /** Off: puddles and wet ground keep their sheen but mirror nothing. */
+  reflections = true;
+
   readonly sceneRT: WebGLRenderTarget;
+  /** The scene with reflections added. */
+  private readonly wetRT: WebGLRenderTarget;
+  private readonly reflect: ShaderMaterial;
   private readonly mips: WebGLRenderTarget[] = [];
   private readonly down: ShaderMaterial;
   private readonly up: ShaderMaterial;
@@ -122,9 +198,23 @@ export class PostFx {
   constructor(private readonly renderer: WebGLRenderer, private readonly isPhone: boolean) {
     this.sceneRT = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: renderer.getPixelRatio() < 1.8 ? 4 : 0 });
     this.sceneRT.depthTexture = new DepthTexture(1, 1, UnsignedIntType);
+    this.wetRT = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
     for (let i = 0; i < LEVELS; i++) this.mips.push(new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false }));
     const pass = (fragmentShader: string, uniforms: ShaderMaterial['uniforms'], blending: typeof NoBlending | typeof AdditiveBlending = NoBlending) =>
       new ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, blending, depthTest: false, depthWrite: false });
+    this.reflect = pass(REFLECT, {
+      tScene: { value: this.sceneRT.texture },
+      tDepth: { value: this.sceneRT.depthTexture },
+      uSkyTex: world.uSkyTex,
+      uTime: world.uTime,
+      uRain: world.uRain,
+      uHaze: world.uHaze,
+      uFlash: world.uFlash,
+      uFlashColor: world.uFlashColor,
+      uViewProj: { value: new Matrix4() },
+      uInvViewProj: { value: new Matrix4() },
+    });
+    this.reflect.defines = { STEPS: isPhone ? 10 : 22, REACH: '7.0' };
     this.down = pass(DOWN, { tSrc: { value: null }, uTexel: { value: new Vector2() }, uFirst: { value: 0 } });
     this.up = pass(UP, { tSrc: { value: null }, uTexel: { value: new Vector2() }, uGain: { value: 1 } }, AdditiveBlending);
     this.final = pass(FINAL, {
@@ -145,6 +235,7 @@ export class PostFx {
     const W = Math.max(1, Math.floor(w * dpr));
     const H = Math.max(1, Math.floor(h * dpr));
     this.sceneRT.setSize(W, H);
+    this.wetRT.setSize(W, H);
     // Bloom works at half CSS resolution whatever the screen density, so its reach stays the same.
     this.mips.forEach((m, i) => m.setSize(Math.max(1, Math.round(w / 2 ** (i + 1))), Math.max(1, Math.round(h / 2 ** (i + 1)))));
     this.final.uniforms.uTexel.value.set(1 / W, 1 / H);
@@ -179,8 +270,16 @@ export class PostFx {
     r.render(scene, camera);
 
     r.autoClear = false;
+    let lit = this.sceneRT.texture;
+    if (this.reflections) {
+      const u = this.reflect.uniforms;
+      (u.uViewProj.value as Matrix4).multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      (u.uInvViewProj.value as Matrix4).copy(u.uViewProj.value).invert();
+      this.pass(this.reflect, this.wetRT);
+      lit = this.wetRT.texture;
+    }
     if (this.enabled) {
-      let src: Texture = this.sceneRT.texture;
+      let src: Texture = lit;
       this.mips.forEach((m, i) => {
         const u = this.down.uniforms;
         u.tSrc.value = src;
@@ -198,6 +297,7 @@ export class PostFx {
       }
     }
     const u = this.final.uniforms;
+    u.tScene.value = lit;
     u.uBloom.value = this.enabled ? 0.3 : 0;
     // Phones skip the blur: the screen is small, and it is the costliest part of this pass.
     u.uMaxPx.value = this.enabled && !this.isPhone ? 2.2 * r.getPixelRatio() : 0;

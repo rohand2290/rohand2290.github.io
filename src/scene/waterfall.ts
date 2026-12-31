@@ -1,73 +1,108 @@
-import { BoxGeometry, Group, Matrix4, Mesh, ShaderMaterial, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
 import { propColors } from '../palette';
 import type { IslandSpec } from '../content/types';
 import type { LightRig } from '../weather/lights';
 import type { IslandRecord } from './islands';
-import { TERRAIN_DEPTH } from './terrain';
-import { BOB_GLSL, lin, world } from './lighting';
+import { BOB_GLSL, lin, NOISE_GLSL, world } from './lighting';
 import type { VoxelBatch } from './voxels';
 
 /**
- * Waterfalls: a spring among a few stones on the rim, a short stream to the lip, and a sheet of
- * water that spills over and falls past the island's underside, thinning into mist. Every
- * piece is a box whose shader scrolls streaks along it, shaded like the voxels, floating with
- * its island and lifted by the lightning like the rest of the world.
+ * Waterfalls: a spring among a few stones on the rim, a short stream to the lip, and one
+ * continuous sheet that curves over the edge, frays as it falls and ends in drifting mist.
+ * The water is a ribbon with `s` running along it in world units, so the flow never seams.
  */
-
-const UP = new Vector3(0, 1, 0);
-
-/** A unit box spanning y ∈ [-1, 0]: local y = 0 is the start of a segment, -1 its end. */
-const geometry = new BoxGeometry(1, 1, 1);
-geometry.translate(0, -0.5, 0);
 
 const VERT = /* glsl */ `
 ${BOB_GLSL}
-varying float vF;
-varying float vX;
-varying float vShade;
+attribute vec3 aFlow; // across (-1 to 1), distance along, 0 on the island to 1 at the bottom of the fall
+attribute vec3 aNormal;
+varying vec3 vFlow;
+varying vec3 vN;
+uniform vec2 uAnchor;
 void main() {
-  vF = -position.y;
-  vX = position.x + 0.5 + position.z * 0.6;
-  vec3 n = normalize(mat3(modelMatrix) * normal);
-  vec3 n2 = n * n;
-  vShade = n2.y * (n.y > 0.0 ? 1.0 : 0.6) + n2.z * (n.z > 0.0 ? 1.0 : 0.7) + n2.x * (n.x > 0.0 ? 0.6 : 0.7);
-  vec4 wp = modelMatrix * vec4(position, 1.0);
-  wp.y += islandBob(wp.xz);
+  vFlow = aFlow;
+  vN = aNormal;
+  vec4 wp = vec4(position, 1.0);
+  wp.y += islandBob(uAnchor);
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
 
 const FRAG = /* glsl */ `
 uniform float uTime;
-uniform float uLen;
-uniform float uFall;
-uniform float uOffset;
 uniform float uFlash;
 uniform vec3 uFlashColor;
+uniform vec3 uKey;
+uniform vec3 uSky;
+uniform vec3 uKeyDir;
 uniform vec3 uDeep;
 uniform vec3 uLight;
 uniform vec3 uFoam;
-varying float vF;
-varying float vX;
-varying float vShade;
-float hash(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
+varying vec3 vFlow;
+varying vec3 vN;
+${NOISE_GLSL}
 void main() {
-  // Five columns across the sheet, each with its own tint and its own train of streaks.
-  float c = floor(clamp(vX, 0.0, 0.999) * 5.0);
-  float along = vF * uLen + uOffset;
-  float speed = mix(0.7, 2.2, uFall);
-  float streak = fract(along * 0.6 - uTime * speed + hash(c) * 3.0);
-  float dash = step(0.74, streak) * step(streak, 0.74 + mix(0.12, 0.2, hash(c + 3.0)));
-  vec3 col = mix(uDeep, uLight, 0.25 + 0.5 * hash(c + 7.0));
-  col = mix(col, uFoam, dash * 0.85);
-  float a = 0.9;
-  if (uFall > 0.5) {
-    // White water where it tips over the lip, then the sheet thins out as it falls.
-    col = mix(col, uFoam, 1.0 - smoothstep(0.0, 0.05, vF));
-    a *= 1.0 - smoothstep(0.4, 1.0, vF);
-  }
-  col *= vShade;
-  col = mix(col, uFlashColor, clamp(uFlash * 0.4, 0.0, 1.0));
-  gl_FragColor = vec4(col, a);
+  float x = vFlow.x, s = vFlow.y, fall = vFlow.z;
+  // Water speeds up as it drops, so the pattern stretches.
+  float run = pow(max(s, 0.0), mix(1.0, 0.8, smoothstep(0.0, 0.3, fall)));
+  float t = uTime * 2.4;
+  float strands = vnoise(vec2(x * 3.6 + 3.0, run * 0.75 - t));
+  float threads = vnoise(vec2(x * 9.0 + 11.0, run * 1.1 - t * 1.35));
+  float flow = strands * 0.62 + threads * 0.38;
+  float edge = 1.0 - abs(x);
+  // Foam: where it breaks over the lip, along both edges, and more of it the farther it falls.
+  float lip = smoothstep(0.0, 0.03, fall) * (1.0 - smoothstep(0.03, 0.2, fall));
+  float foam = smoothstep(0.56, 0.74, flow + lip * 0.3 + fall * 0.12 + (1.0 - smoothstep(0.0, 0.4, edge)) * 0.16);
+  vec3 col = mix(uDeep, uLight, smoothstep(0.25, 0.7, flow));
+  col = mix(col, uFoam, foam * 0.85);
+  vec3 light = uSky + uKey * max(dot(normalize(vN), uKeyDir), 0.0) * 0.8 + uFlashColor * uFlash;
+  col *= light;
+  col += uFoam * pow(flow, 5.0) * 0.25;
+  // The sheet tears into strands and then into spray.
+  float a = smoothstep(0.0, 0.16, edge + (strands - 0.5) * 0.35 * smoothstep(0.05, 0.6, fall));
+  a *= mix(0.94, smoothstep(0.25, 0.75, flow + 0.35 * (1.0 - fall)), smoothstep(0.1, 0.7, fall));
+  a *= 1.0 - smoothstep(0.42, 1.0, fall);
+  a *= smoothstep(-0.02, 0.18, s);
+  gl_FragColor = vec4(col, a * 0.95);
+}`;
+
+/** Soft puffs that well up round the lip and drift off below the island. */
+const MIST_VERT = /* glsl */ `
+${BOB_GLSL}
+attribute vec4 aSeed; // anchor xyz, random
+attribute vec3 aDrift; // where it travels over its life, and w = size in aSize
+attribute float aSize;
+uniform float uTime;
+varying vec2 vQ;
+varying float vA;
+varying float vR;
+void main() {
+  float r = aSeed.w;
+  float life = fract(uTime * (0.1 + 0.06 * r) + r * 7.3);
+  vec3 c = aSeed.xyz + aDrift * life + vec3(sin(uTime * 0.6 + r * 20.0) * 0.15, 0.0, cos(uTime * 0.5 + r * 31.0) * 0.15);
+  c.y += islandBob(aSeed.xz);
+  vQ = position.xy * 2.0;
+  vR = r;
+  vA = smoothstep(0.0, 0.25, life) * (1.0 - smoothstep(0.45, 1.0, life));
+  vec4 v = viewMatrix * vec4(c, 1.0);
+  v.xy += position.xy * aSize * (0.6 + life * 0.9);
+  gl_Position = projectionMatrix * v;
+}`;
+
+const MIST_FRAG = /* glsl */ `
+uniform vec3 uFoam;
+uniform vec3 uSky;
+uniform vec3 uFlashColor;
+uniform float uFlash;
+uniform float uTime;
+varying vec2 vQ;
+varying float vA;
+varying float vR;
+${NOISE_GLSL}
+void main() {
+  float d = length(vQ);
+  float n = vnoise(vQ * 1.6 + vR * 40.0 + uTime * 0.15);
+  float a = smoothstep(1.0, 0.1, d + (n - 0.5) * 0.7) * vA;
+  gl_FragColor = vec4(uFoam * (uSky * 1.3 + 0.12 + uFlashColor * uFlash), a * 0.2);
 }`;
 
 export interface WaterfallSpec {
@@ -77,97 +112,138 @@ export interface WaterfallSpec {
   width?: number;
 }
 
-/** Builds the matrix for a box running from a to b: `w` wide sideways, `d` thick. */
-function segmentMatrix(a: Vector3, b: Vector3, w: number, d: number): Matrix4 {
-  const dir = b.clone().sub(a);
-  const side = new Vector3().crossVectors(dir, UP);
-  if (side.lengthSq() < 1e-6) side.set(1, 0, 0);
-  side.normalize();
-  const thick = new Vector3().crossVectors(side, dir).normalize();
-  // Local +y points back from b to a, so the box's y = 0 face sits at a and y = -1 at b.
-  const m = new Matrix4().makeBasis(side.multiplyScalar(w), dir.clone().negate(), thick.multiplyScalar(d));
-  return m.setPosition(a);
-}
+const FALL = 10;
+const MIST_PER_FALL = 16;
 
 export class Waterfalls {
   readonly group = new Group();
-  private readonly time = { value: 0 };
+  private readonly mist: number[] = [];
 
-  constructor(specs: IslandSpec[], islands: Map<string, IslandRecord>, lights: LightRig, solid: VoxelBatch) {
+  constructor(specs: IslandSpec[], islands: Map<string, IslandRecord>, _lights: LightRig, solid: VoxelBatch) {
     for (const spec of specs) {
       const island = islands.get(spec.id);
-      for (const wf of spec.waterfalls ?? []) {
-        if (island) this.build(island, wf, lights, solid);
-      }
+      for (const wf of spec.waterfalls ?? []) if (island) this.build(island, wf, solid);
     }
+    if (this.mist.length) this.buildMist();
   }
 
-  private material(len: number, fall: boolean, offset: number) {
-    const m = new ShaderMaterial({
-      vertexShader: VERT,
-      fragmentShader: FRAG,
-      uniforms: {
-        uIslands: world.uIslands,
-        uFlash: world.uFlash,
-        uFlashColor: world.uFlashColor,
-        uTime: this.time,
-        uLen: { value: len },
-        uFall: { value: fall ? 1 : 0 },
-        uOffset: { value: offset },
-        uDeep: { value: lin(propColors.waterDeep) },
-        uLight: { value: lin(propColors.waterLight) },
-        uFoam: { value: lin(propColors.waterFoam) },
-      },
-      transparent: true,
-      depthWrite: false,
-    });
-    return m;
-  }
-
-  private segment(a: Vector3, b: Vector3, w: number, d: number, fall: boolean, offset: number) {
-    const mesh = new Mesh(geometry, this.material(a.distanceTo(b), fall, offset));
-    mesh.matrixAutoUpdate = false;
-    mesh.matrix.copy(segmentMatrix(a, b, w, d));
-    mesh.frustumCulled = false;
-    mesh.renderOrder = 3;
-    this.group.add(mesh);
-    return a.distanceTo(b);
-  }
-
-  private build(island: IslandRecord, wf: WaterfallSpec, lights: LightRig, solid: VoxelBatch) {
+  private build(island: IslandRecord, wf: WaterfallSpec, solid: VoxelBatch) {
     const θ = (wf.angle * Math.PI) / 180;
     const w = wf.width ?? 0.9;
     const { edge, mid, lip, out } = island.rimAt(θ);
-    const lift = new Vector3(0, 0.05, 0);
-
-    // The spring: water wells up among three stones on the rim, just outside the walkable square.
-    const spring = mid.clone().lerp(edge, 0.4).setY(island.top.y);
     const side = new Vector3(-out.z, 0, out.x);
-    for (const [s, f, k] of [[-0.55, -0.15, 0.36], [0.5, -0.25, 0.3], [0.1, -0.5, 0.26]] as const) {
+
+    // The spring wells up among stones on the rim, just outside the walkable square.
+    const spring = mid.clone().lerp(edge, 0.4).setY(island.top.y);
+    for (const [s, f, k] of [[-0.62, -0.1, 0.42], [0.6, -0.22, 0.34], [0.05, -0.5, 0.3], [-0.75, 0.45, 0.26], [0.78, 0.4, 0.3]] as const) {
       const p = spring.clone().addScaledVector(side, s * w).addScaledVector(out, f);
-      solid.standing(p.x, p.y - 0.04, p.z, k * 1.3, k * 0.8, k, propColors.stone);
+      solid.of('blob').standing(p.x, p.y - 0.1, p.z, k * 1.3, k * 0.95, k * 1.1, propColors.stone);
     }
 
-    // Stream across the rim to the lip, then a short tip over the edge, then the fall.
-    const a = spring.clone().add(lift);
-    const b = mid.clone().add(lift);
-    const c = lip.clone().addScaledVector(out, 0.05).add(lift);
-    const tip = c.clone().addScaledVector(out, 0.35).add(new Vector3(0, -0.4, 0));
-    const fallLen = TERRAIN_DEPTH + 4;
-    const bottom = tip.clone().add(new Vector3(0, -fallLen, 0));
-    let along = 0;
-    along += this.segment(a, b, w * 0.6, 0.05, false, along);
-    along += this.segment(b, c, w * 0.7, 0.05, false, along);
-    along += this.segment(c, tip, w * 0.85, 0.12, false, along);
-    this.segment(tip, bottom, w, 0.16, true, along);
+    // The path: along the rim, over the lip, then a falling arc.
+    const lift = new Vector3(0, 0.06, 0);
+    const over = lip.clone().addScaledVector(out, 0.04).add(lift);
+    const pts: { p: Vector3; fall: number }[] = [
+      { p: spring.clone().add(lift), fall: 0 },
+      { p: mid.clone().add(lift), fall: 0 },
+      { p: mid.clone().add(lift).lerp(over, 0.55), fall: 0 },
+      { p: over, fall: 0.001 },
+    ];
+    const N = 26;
+    for (let i = 1; i <= N; i++) {
+      const u = i / N;
+      const drop = FALL * u * u * 0.55 + FALL * u * 0.45;
+      pts.push({ p: over.clone().addScaledVector(out, 0.75 * (1 - Math.exp(-u * 7))).add(new Vector3(0, -drop, 0)), fall: u });
+    }
 
-    // Spray: a soft pale haze where the sheet frays out under the island.
-    const haze = tip.clone().add(new Vector3(0, -fallLen * 0.55, 0));
-    lights.addHalo(island.spec.id, haze, 3.6 + w * 1.5, propColors.waterFoam, 0.08);
-    lights.addHalo(island.spec.id, c.clone().add(new Vector3(0, 0.1, 0)), 1.6 + w, propColors.waterFoam, 0.1);
+    const pos: number[] = [], flow: number[] = [], nor: number[] = [], idx: number[] = [];
+    let s = 0;
+    pts.forEach(({ p, fall }, i) => {
+      if (i) s += p.distanceTo(pts[i - 1].p);
+      const next = pts[Math.min(i + 1, pts.length - 1)].p, prev = pts[Math.max(i - 1, 0)].p;
+      const n = new Vector3().crossVectors(next.clone().sub(prev), side).normalize();
+      if (n.dot(out) + n.y < 0) n.negate();
+      const half = (w / 2) * (fall > 0 ? 0.92 + fall * 0.75 : 0.5 + 0.38 * Math.min(1, s / 1.2));
+      const COLS = 4;
+      for (let c = 0; c <= COLS; c++) {
+        const x = (c / COLS) * 2 - 1;
+        // Bowed across, so the sheet has a rounded front.
+        const q = p.clone().addScaledVector(side, x * half).addScaledVector(n, 0.12 * (1 - x * x) * Math.min(1, fall * 12));
+        pos.push(q.x, q.y, q.z);
+        flow.push(x, s, fall);
+        const nn = n.clone().addScaledVector(side, x * 0.6).normalize();
+        nor.push(nn.x, nn.y, nn.z);
+        if (i && c) {
+          const a = i * (COLS + 1) + c;
+          idx.push(a - COLS - 2, a - COLS - 1, a - 1, a - COLS - 1, a, a - 1);
+        }
+      }
+    });
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+    g.setAttribute('aFlow', new BufferAttribute(new Float32Array(flow), 3));
+    g.setAttribute('aNormal', new BufferAttribute(new Float32Array(nor), 3));
+    g.setIndex(idx);
+    const mesh = new Mesh(
+      g,
+      new ShaderMaterial({
+        vertexShader: VERT,
+        fragmentShader: FRAG,
+        uniforms: {
+          ...world,
+          uAnchor: { value: [edge.x, edge.z] },
+          uDeep: { value: lin(propColors.waterDeep) },
+          uLight: { value: lin(propColors.waterLight) },
+          uFoam: { value: lin(propColors.waterFoam) },
+        },
+        transparent: true,
+        depthWrite: false,
+        side: DoubleSide,
+      }),
+    );
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 3;
+    this.group.add(mesh);
+
+    // Mist: a little at the lip, most of it where the sheet comes apart.
+    for (let i = 0; i < MIST_PER_FALL; i++) {
+      const r = ((i * 0.61803) % 1);
+      const low = i > 4;
+      const a = over.clone()
+        .addScaledVector(out, low ? 0.8 : 0.35)
+        .addScaledVector(side, (r - 0.5) * w * (low ? 2.2 : 1.2));
+      a.y -= low ? 3.2 + r * 3.6 : 0.3;
+      this.mist.push(a.x, a.y, a.z, r, (r - 0.5) * 1.6 + out.x * 0.7, low ? -1.1 : 0.55, (0.5 - r) * 1.6 + out.z * 0.7, low ? 2.2 + r * 1.6 : 1 + r * 0.5);
+    }
   }
 
-  update(t: number, reduced: boolean) {
-    if (!reduced) this.time.value = t;
+  private buildMist() {
+    const n = this.mist.length / 8;
+    const base = new PlaneGeometry(1, 1);
+    const g = new InstancedBufferGeometry();
+    g.index = base.index;
+    g.setAttribute('position', base.getAttribute('position'));
+    const pick = (from: number, size: number) => {
+      const a = new Float32Array(n * size);
+      for (let i = 0; i < n; i++) for (let k = 0; k < size; k++) a[i * size + k] = this.mist[i * 8 + from + k];
+      return new InstancedBufferAttribute(a, size);
+    };
+    g.setAttribute('aSeed', pick(0, 4));
+    g.setAttribute('aDrift', pick(4, 3));
+    g.setAttribute('aSize', pick(7, 1));
+    g.instanceCount = n;
+    const mesh = new Mesh(
+      g,
+      new ShaderMaterial({
+        vertexShader: MIST_VERT,
+        fragmentShader: MIST_FRAG,
+        uniforms: { ...world, uFoam: { value: lin(propColors.waterFoam) } },
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 4;
+    this.group.add(mesh);
   }
 }

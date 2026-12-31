@@ -22,7 +22,7 @@ export function mix(a: string, b: string, t: number): string {
 // The world's value plan, dark to light: sky, rock, grass, props, water highlights, lamps.
 const rock = mix(rp.highlightHigh, rp.muted, 0.45);
 // Pine leaning a little green and dulled, so lawns never read as water (which stays pine and foam).
-const grass = mix('#39757a', rp.muted, 0.24);
+const grass = mix(mix('#3a7873', rp.muted, 0.24), rp.foam, 0.05);
 
 export const palette = {
   skyStorm: rp.overlay, cloudNear: rp.highlightMed, cloudFar: rp.surface,

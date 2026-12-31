@@ -10,7 +10,7 @@ Branch `polish`. Never push to `main` (it auto-deploys).
 | 1. Baseline | done, `shots/baseline` |
 | 2. Rosé Pine | done |
 | 3. Light | done |
-| 4. Materials and weather | |
+| 4. Materials and weather | done |
 | 5. Detail and composition | |
 | 6. Interface | |
 | Blind review | |

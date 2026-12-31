@@ -196,6 +196,7 @@ export class World {
 
     this.rain = new Rain(opts.isPhone);
     this.scene.add(...this.rain.meshes);
+    this.rain.placeSplashes(opts.spec.islands);
 
     const all = [...this.islands.values()].flatMap(corners);
     const b = screenPlaneBounds(all);
@@ -393,7 +394,8 @@ export class World {
     this.dirty = true;
     const rain: RainMode = mode === 'clear' ? 'none' : mode;
     this.rain.setMode(rain);
-    this.lights.splashRate = mode === 'storm' ? 14 : mode === 'drizzle' ? 6 : 0;
+    shared.uRain.value = mode === 'storm' ? 1 : mode === 'drizzle' ? 0.45 : 0;
+    shared.uWet.value = mode === 'clear' ? 0.75 : 1;
   }
 
   setReducedMotion(on: boolean) {
@@ -502,7 +504,6 @@ export class World {
       const t = (now - this.start) / 1000;
       let changed = false;
       this.updateFloat(t);
-      this.waterfalls.update(t, this.reduced);
       for (const fn of this.updaters) changed = fn(t, dt) || changed;
       changed = this.bridgeDip.update(dt) || changed;
       changed = this.fx.update(dt, this.reduced) || changed;
@@ -511,8 +512,7 @@ export class World {
       if (!moving) this.updateFollow(dt);
       // Under reduced motion nothing animates, so only draw when something changed.
       if (this.reduced && !moving && !this.dirty && !changed) return;
-      this.lights.update(t, dt);
-      this.rain.update(dt);
+      this.lights.update(t);
       this.onFrame?.();
       if (!this.reduced) shared.uTime.value = t;
       shared.uPx.value = 1 / (this.iso.scale * this.renderer.getPixelRatio());

@@ -34,6 +34,8 @@ import { mix, palette, rosePine as rp } from '../palette';
 
 /** Most islands the float field supports (one vec4 uniform each). */
 export const MAX_ISLANDS = 6;
+/** Puddles across the whole world. */
+export const MAX_PUDDLES = 12;
 /** Lamps per island. */
 export const LAMPS = 6;
 
@@ -77,6 +79,10 @@ export const world = {
   uPx: { value: 0.05 },
   /** 0 dry to 1 soaked. */
   uWet: { value: 1 },
+  /** How hard it is raining, 0 to 1. */
+  uRain: { value: 1 },
+  /** Puddles: center x, center z, radius. */
+  uPuddles: { value: vec4s(MAX_PUDDLES) },
 };
 
 /** Sets the key, fill and haze colors for the weather. */
@@ -256,11 +262,16 @@ float contact(vec3 p, vec3 n, float h) {
 }
 
 /** All light arriving at a surface point, before its own color. */
-vec3 lightAt(vec3 p, vec3 n, int isl, float ao) {
+vec3 lightAt(vec3 p, vec3 n, vec3 m, float gloss, int isl, float ao, out vec3 spec) {
   float up = n.y * 0.5 + 0.5;
   float key = max(dot(n, uKeyDir), 0.0);
   vec3 l = mix(uGround, uSky, up) * ao;
-  if (key > 0.0) l += uKey * key * keyShadow(p, n) * mix(ao, 1.0, 0.5);
+  spec = uSky * 0.12;
+  if (key > 0.0) {
+    float s = keyShadow(p, n);
+    l += uKey * key * s * mix(ao, 1.0, 0.5);
+    spec += uKey * s * pow(max(dot(m, normalize(uKeyDir + VIEW)), 0.0), gloss) * 0.55;
+  }
   for (int i = 0; i < LAMP_COUNT; i++) {
     vec4 lp = uLampPos[isl * ${LAMPS} + i];
     if (lp.w <= 0.0) continue;
@@ -269,7 +280,10 @@ vec3 lightAt(vec3 p, vec3 n, int isl, float ao) {
     if (q >= 1.0) continue;
     float fall = (1.0 - q) * (1.0 - q) / (1.0 + 1.5 * q);
     float ndl = clamp(dot(n, normalize(d)) * 0.7 + 0.3, 0.0, 1.0) * (0.6 + 0.4 * n.y);
-    l += uLampColor[isl * ${LAMPS} + i] * fall * ndl * mix(ao, 1.0, 0.4);
+    vec3 lc = uLampColor[isl * ${LAMPS} + i] * fall;
+    l += lc * ndl * mix(ao, 1.0, 0.4);
+    // A wet surface smears a lamp into a soft streak toward the viewer.
+    spec += lc * pow(max(dot(m, normalize(normalize(d) + VIEW)), 0.0), gloss * 0.6) * 1.5;
   }
   // Back light: only surfaces tipped away from the viewer catch it, so it draws edges.
   l += uRim * max(dot(n, normalize(vec3(-0.75, 0.25, -0.6))), 0.0);
@@ -300,6 +314,17 @@ flat varying int vIsland;
 uniform float uGlow;
 #ifdef TERRAIN
 varying float vFade;
+uniform vec4 uPuddles[${MAX_PUDDLES}];
+/** 1 inside a puddle, 0 outside, with an uneven shoreline. */
+float puddleAt(vec2 p) {
+  float m = 0.0;
+  float edge = (vnoise(p * 1.7) - 0.5) * 0.55 + (vnoise(p * 4.1 + 9.0) - 0.5) * 0.2;
+  for (int i = 0; i < ${MAX_PUDDLES}; i++) {
+    if (uPuddles[i].z <= 0.0) continue;
+    m = max(m, 1.0 - length((p - uPuddles[i].xy) * vec2(0.85, 1.1)) / uPuddles[i].z + edge);
+  }
+  return m;
+}
 #endif
 #ifdef BOX
 varying vec3 vLocal;
@@ -324,14 +349,48 @@ void main() {
   float h = vPos.y - uTops[vIsland];
   vec3 albedo = vAlbedo;
   float ao = contact(vPos, n, h);
-  vec3 col = albedo * lightAt(vPos, n, vIsland, ao);
+  float up = smoothstep(0.35, 0.75, n.y);
+
+  // Weathering: broad blotches everywhere, rain streaks down the walls.
+  vec2 wall = vec2(vPos.x - vPos.z, vPos.y);
+  float broad = vnoise(mix(wall * vec2(1.3, 1.1), vPos.xz * 0.55, up));
+  float fine = vnoise(mix(wall * vec2(7.0, 0.8), vPos.xz * 3.1, up) + 17.0);
+  albedo *= 0.94 + 0.2 * broad + 0.1 * (fine - 0.5);
+
+  // Wet sheen: patchy on level ground, thinner on walls.
+  float wet = uWet * mix(0.35, 0.35 + 0.65 * smoothstep(0.4, 0.75, broad), up);
+  albedo *= 1.0 - 0.1 * wet;
+  vec3 m = normalize(n + (vec3(vnoise(vPos.xz * 5.0 + vPos.y * 3.0), 0.5, vnoise(vPos.zx * 5.0 + 31.0 - vPos.y * 3.0)) - 0.5) * 0.3);
+  float gloss = 34.0;
+  // Alpha is how matte the surface is; the reflection pass reads it (postfx.ts).
+  float reflective = up * wet * REFLECT;
+
+  #ifdef TERRAIN
+  float lawn = up * step(-0.9, h);
+  // Grass: soft drifts of lighter growth. Rock: faint level strata.
+  albedo = mix(albedo * (0.84 + 0.3 * vnoise(vec2(vPos.y * 3.2 + broad, 4.0))), albedo * mix(vec3(0.9, 0.96, 1.02), vec3(1.14, 1.1, 0.98), vnoise(vPos.xz * 0.32 + 5.0)), lawn);
+  albedo *= 1.0 + (vnoise(vPos.xz * vec2(9.0, 9.0)) - 0.5) * 0.12 * lawn;
+  float pd = lawn > 0.5 && abs(h) < 0.12 ? puddleAt(vPos.xz) : 0.0;
+  float puddle = smoothstep(0.0, 0.07, pd);
+  // A dark, soaked bank around the water, then the water itself.
+  albedo *= 1.0 - 0.4 * smoothstep(-0.28, 0.02, pd) * (1.0 - puddle);
+  albedo = mix(albedo, vec3(0.02, 0.075, 0.1), puddle * 0.9);
+  m = normalize(mix(m, vec3(0.0, 1.0, 0.0), puddle));
+  gloss = mix(gloss, 160.0, puddle);
+  reflective = max(reflective, puddle * 0.86);
+  #endif
+
+  vec3 spec;
+  vec3 col = albedo * lightAt(vPos, n, m, gloss, vIsland, ao, spec);
+  // Sloped facets would flash as whole plates, so the strong sheen is kept for level ground.
+  col += spec * wet * mix(0.14, 0.42, smoothstep(0.93, 0.995, n.y)) * mix(ao, 1.0, 0.3);
   col += albedo * uGlow;
   col = air(col, vPos, h);
   #ifdef TERRAIN
   // The undersides dissolve into the sky that is really behind them.
   col = mix(col, texture2D(uSkyTex, gl_FragCoord.xy / uRes).rgb, vFade);
   #endif
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(col, 1.0 - clamp(reflective, 0.0, 1.0));
 }`;
 
 export interface LitOptions {
@@ -356,6 +415,8 @@ export function litMaterial(o: LitOptions = {}): ShaderMaterial {
   const defines: Record<string, string> = {
     TAPS: phone ? '5' : '12',
     SOFT: '1.0',
+    // Phones keep mirror reflections to the puddles.
+    REFLECT: phone ? '0.0' : '0.2',
     LAMP_COUNT: phone ? '4' : String(LAMPS),
   };
   if (o.box) defines.BOX = '';

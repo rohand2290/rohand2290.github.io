@@ -3,7 +3,6 @@ import {
   CanvasTexture,
   Color,
   ConeGeometry,
-  CylinderGeometry,
   DoubleSide,
   DynamicDrawUsage,
   Group,
@@ -51,7 +50,7 @@ interface Ripple {
   alpha: number;
 }
 
-const RIPPLE_POOL = 64;
+const RIPPLE_POOL = 24;
 const SMOKE_PER_SOURCE = 6;
 const SMOKE_EVERY = 1.3;
 const SMOKE_LIFE = 6;
@@ -84,15 +83,13 @@ export class LightRig {
   private readonly screens: { index: number; color: Color; phase: number }[] = [];
   private readonly twinkles: { index: number; color: Color; phase: number; rate: number }[] = [];
   private readonly smokeSources: Vector3[] = [];
-  private readonly puddles: { pos: Vector3; r: number; next: number }[] = [];
-  private readonly splashAreas: { top: Vector3; size: number }[] = [];
+  private puddleCount = 0;
   private readonly beams: Group[] = [];
   private readonly ripples: (Ripple | null)[] = new Array(RIPPLE_POOL).fill(null);
   private rippleMesh!: InstancedMesh;
   private smokeMesh!: InstancedMesh;
   private emissiveMesh: InstancedMesh | null = null;
   private readonly texture = glowTexture();
-  private splashAcc = 0;
   private readonly m = new Matrix4();
   private readonly q = new Quaternion();
   private readonly s = new Vector3();
@@ -100,8 +97,6 @@ export class LightRig {
 
   hover: string | null = null;
   active: string | null = null;
-  /** Rain splashes per second across the whole archipelago. */
-  splashRate = 14;
   private now = 0;
   reducedMotion = false;
 
@@ -153,18 +148,9 @@ export class LightRig {
     this.smokeSources.push(pos);
   }
 
+  /** Standing water. The ground's own shader draws it, so it gets a natural shoreline. */
   addPuddle(pos: Vector3, r: number) {
-    const mesh = new Mesh(
-      new CylinderGeometry(r, r, 0.02, 28),
-      withBob(new MeshBasicMaterial({ color: lin(palette.puddle), transparent: true, opacity: 0.6, depthWrite: false }), 'puddle'),
-    );
-    mesh.position.copy(pos).setY(pos.y + 0.012);
-    this.group.add(mesh);
-    this.puddles.push({ pos: mesh.position.clone(), r, next: Math.random() * 2.4 });
-  }
-
-  addSplashArea(top: Vector3, size: number) {
-    this.splashAreas.push({ top, size });
+    world.uPuddles.value[this.puddleCount++]?.set(pos.x, pos.z, r, 0);
   }
 
   addBeam(lamp: Vector3) {
@@ -189,7 +175,7 @@ void main() {
         fragmentShader: `uniform vec3 uColor; varying float vT; varying float vFace;
 void main() {
   float fade = pow(max(1.0 - vT, 0.0), 1.6) * smoothstep(0.0, 0.05, vT);
-  gl_FragColor = vec4(uColor, fade * pow(vFace, 1.4) * 0.34);
+  gl_FragColor = vec4(uColor, fade * pow(max(vFace, 0.0), 1.4) * 0.34);
 }`,
         uniforms: { uIslands: world.uIslands, uColor: { value: lin(rosePine.gold) } },
         transparent: true,
@@ -226,7 +212,7 @@ void main() {
     this.rippleMesh.renderOrder = 3;
     this.group.add(this.rippleMesh);
 
-    this.smokeMesh = new InstancedMesh(shapeGeometry('cube'), litMaterial({ box: true }), Math.max(1, this.smokeSources.length * SMOKE_PER_SOURCE));
+    this.smokeMesh = new InstancedMesh(shapeGeometry('blob'), litMaterial(), Math.max(1, this.smokeSources.length * SMOKE_PER_SOURCE));
     this.smokeMesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.smokeMesh.count = 0;
     this.smokeMesh.frustumCulled = false;
@@ -247,25 +233,7 @@ void main() {
     this.ripples[i] = { pos, r0, r1, life, alpha, t0: now };
   }
 
-  private randomSplashPoint(): Vector3 | null {
-    if (!this.splashAreas.length) return null;
-    const total = this.splashAreas.reduce((a, s) => a + s.size * s.size, 0);
-    let pick = Math.random() * total;
-    for (const area of this.splashAreas) {
-      pick -= area.size * area.size;
-      if (pick <= 0) {
-        const h = area.size / 2 - 0.4;
-        return new Vector3(
-          area.top.x + (Math.random() * 2 - 1) * h,
-          area.top.y + 0.035,
-          area.top.z + (Math.random() * 2 - 1) * h,
-        );
-      }
-    }
-    return null;
-  }
-
-  update(t: number, dt: number) {
+  update(t: number) {
     this.now = t;
     const still = this.reducedMotion;
 
@@ -308,7 +276,7 @@ void main() {
     // Lighthouse beam: slow 9s sweep back and forth.
     for (const b of this.beams) b.rotation.y = Math.PI / 4 + (still ? 0 : 0.6 * Math.sin((t / 9) * Math.PI * 2));
 
-    // Chimney smoke: a voxel every 1.3s rises, drifts left and shrinks away.
+    // Chimney smoke: a puff every 1.3s rises, swells, drifts left and thins away.
     let n = 0;
     if (!still) {
       for (const src of this.smokeSources) {
@@ -317,7 +285,7 @@ void main() {
           const age = t - born;
           if (age < 0 || age > SMOKE_LIFE || born < 0) continue;
           const life = age / SMOKE_LIFE;
-          const size = 0.55 * (1 - life) + 0.08;
+          const size = (0.3 + 0.75 * life) * Math.min(1, (1 - life) * 2.5);
           this.s.set(size, size, size);
           const p = src.clone().add(new Vector3(0, age * 0.55, 0)).addScaledVector(ISO_RIGHT, -age * 0.32);
           this.m.compose(p, this.q, this.s);
@@ -330,24 +298,8 @@ void main() {
       this.smokeMesh.instanceMatrix.needsUpdate = true;
     }
 
-    // Ripples: rain splashes on the grass plus a ring on every puddle each 2.4s.
+    // Rings from footsteps and fish.
     if (!this.rippleMesh) return;
-    if (!still) {
-      this.splashAcc += dt * this.splashRate;
-      while (this.splashAcc >= 1) {
-        this.splashAcc -= 1;
-        const p = this.randomSplashPoint();
-        if (p) this.spawnRipple(p, 0.05, 0.42, 0.45, 0.55, t);
-      }
-      if (this.splashRate > 0) {
-        for (const pd of this.puddles) {
-          if (t >= pd.next) {
-            pd.next = t + 2.4;
-            this.spawnRipple(pd.pos.clone().setY(pd.pos.y + 0.02), pd.r * 0.15, pd.r * 0.85, 1.6, 0.7, t);
-          }
-        }
-      }
-    }
     let r = 0;
     for (const rp of this.ripples) {
       if (!rp) continue;

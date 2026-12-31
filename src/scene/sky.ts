@@ -25,21 +25,27 @@ uniform vec3 uShade;
 uniform vec3 uLit;
 uniform vec3 uGlowCol;
 ${NOISE_GLSL}
-float fbm(vec2 p) {
-  float s = 0.0, a = 0.5;
-  for (int i = 0; i < OCTAVES; i++) {
-    s += a * vnoise(p);
-    p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3;
-    a *= 0.5;
+/** Distance to the nearest of a scatter of points: inverted, it makes round heads of cloud. */
+float cell(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  float d = 1.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 o = vec2(float(x), float(y));
+    vec2 r = o + vec2(hash21(i + o), hash21(i + o + 41.3)) - f;
+    d = min(d, dot(r, r));
   }
-  return s;
+  return 1.0 - sqrt(d);
 }
-/** Rounded, billowing density: folded noise makes puffs with creases between them. */
+/** Cauliflower density: big heads, with smaller ones crowding their edges. */
 float puff(vec2 p) {
-  float b = fbm(p);
-  float f = 1.0 - abs(vnoise(p * 2.3 + b * 1.4) * 2.0 - 1.0);
-  return b * 0.8 + f * 0.16;
+  float b = vnoise(p * 0.55) * 0.42;
+  float d = cell(p + b) * 0.5 + cell(p * 2.3 + 3.1) * 0.22;
+  #if OCTAVES > 2
+  d += cell(p * 5.1 + 8.7) * 0.1 + vnoise(p * 9.0) * 0.05;
+  #endif
+  return b + d;
 }
+float fbm(vec2 p) { return vnoise(p) * 0.6 + vnoise(p * 2.1 + 5.0) * 0.4; }
 void main() {
   float y = vUv.y;
   vec2 q = vec2(vUv.x * uAspect, y);
@@ -51,20 +57,24 @@ void main() {
   for (int i = 0; i < 4; i++) {
     float k = float(i) / 3.0;
     // Far banks are high, small and slow; the nearest is the sea of cloud along the bottom.
-    float scale = mix(3.4, 1.9, k);
-    vec2 p = (q + uPan * mix(0.12, 0.5, k)) * vec2(scale, scale * 1.9) + vec2(uTime * mix(0.006, 0.016, k), float(i) * 11.7);
-    float band = i == 3 ? smoothstep(0.42, -0.06, y) * 0.62 - 0.16
-                        : exp(-pow((y - (0.86 - 0.23 * float(i))) * 6.0, 2.0)) * 0.34 - 0.2;
-    float d = puff(p) + band - 0.42 + uClear * (i == 3 ? 0.0 : -0.07);
+    float scale = mix(3.6, 2.1, k);
+    vec2 p = (q + uPan * mix(0.12, 0.5, k)) * vec2(scale, scale * 1.9) + vec2(uTime * mix(0.006, 0.02, k), float(i) * 11.7);
+    // Three thin banks with calm air between them, and a sea that rises at the bottom.
+    float band = i == 3 ? smoothstep(0.36, -0.02, y) * 1.0 - 0.6
+               : exp(-pow((y - (i == 0 ? 0.93 : i == 1 ? 0.68 : 0.36)) * (i == 0 ? 6.0 : 9.0), 2.0)) * 0.5 - 0.56;
+    // Long gaps, so a bank is a few separate drifts rather than a stripe.
+    band += (vnoise(vec2(p.x * 0.42 + float(i) * 3.0, float(i) * 9.0)) - 0.5) * 0.62 - uClear * (i == 3 ? 0.05 : 0.1);
+    float d = puff(p) + band - 0.3;
     if (d <= 0.0) continue;
-    float dl = puff(p + vec2(-0.13, 0.26)) + band - 0.42;
-    float lit = clamp(0.42 + (d - dl) * 2.6, 0.0, 1.0);
-    vec3 c = mix(uShade, uLit, lit * lit) * mix(0.62, 1.0, k);
+    float above = puff(p + vec2(-0.1, 0.2)) + band - 0.3;
+    // Crowns catch the light; the body falls away into shade.
+    float lit = clamp(0.42 + (d - above) * 1.5, 0.0, 1.0) * mix(1.0, 0.4, smoothstep(0.05, 0.5, d));
+    vec3 c = mix(uShade, uLit, lit) * mix(0.8, 1.05, k);
+    c = mix(c, col, mix(0.55, 0.12, k)); // distance
     // Lightning glows inside the cloud nearest the bolt.
     float near = exp(-pow((vUv.x - uFlashX) * 2.2, 2.0)) * smoothstep(0.1, 0.8, y + 0.25);
-    c += uFlashColor * uFlash * near * (0.12 + 0.75 * smoothstep(0.0, 0.3, d));
-    float a = smoothstep(0.0, 0.16, d) * mix(0.75, 0.96, k);
-    col = mix(col, c, a);
+    c += uFlashColor * uFlash * near * (0.1 + 0.6 * lit + 0.25 * smoothstep(0.0, 0.4, d));
+    col = mix(col, c, smoothstep(0.0, mix(0.2, 0.12, k), d) * mix(0.85, 0.97, k));
   }
   col += uFlashColor * uFlash * 0.05;
   float mist = smoothstep(0.34, 0.0, y) * smoothstep(0.35, 0.75, fbm(q * vec2(1.6, 3.4) + uPan * 0.8 + vec2(uTime * 0.03, 3.0)));
@@ -82,7 +92,7 @@ export class Sky {
     this.material = new ShaderMaterial({
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: FRAG,
-      defines: { OCTAVES: isPhone ? 4 : 5 },
+      defines: { OCTAVES: isPhone ? 2 : 3 },
       uniforms: {
         uTime: world.uTime,
         uFlash: world.uFlash,
