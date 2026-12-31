@@ -37,6 +37,7 @@ uniform vec3 uKeyDir;
 uniform vec3 uDeep;
 uniform vec3 uLight;
 uniform vec3 uFoam;
+uniform float uLip;
 varying vec3 vFlow;
 varying vec3 vN;
 ${NOISE_GLSL}
@@ -53,7 +54,7 @@ void main() {
   float flow = strands * 0.4 + threads * 0.32 + clump * 0.28;
   float edge = 1.0 - abs(x);
   // Foam: where it breaks over the lip, along both edges, and more of it the farther it falls.
-  float over = smoothstep(0.0, 0.13, fall + (threads - 0.5) * 0.09 * smoothstep(0.0, 0.02, fall));
+  float over = smoothstep(-0.02, 0.2, fall + (threads - 0.5) * 0.09 * smoothstep(0.0, 0.02, fall));
   float foam = smoothstep(0.42, 0.66, flow + over * 0.02 + fall * 0.22 + (1.0 - smoothstep(0.0, 0.5, edge)) * 0.2) * over;
   // On the level it is the stream's own water; it turns pale only as it goes over.
   vec3 col = mix(vec3(0.05, 0.2, 0.24), mix(uDeep, uLight, 0.45 + 0.55 * smoothstep(0.25, 0.65, flow)), over);
@@ -76,8 +77,8 @@ void main() {
   float torn = smoothstep(0.22, 0.95, fall);
   a *= mix(1.0, smoothstep(torn * 0.62, torn * 0.62 + 0.3, drops * 0.55 + threads * 0.45), torn);
   a *= 1.0 - smoothstep(0.55, 1.0, fall);
-  // It leaves the stream as clear water and only turns white over the lip.
-  a *= smoothstep(0.0, 0.5, s);
+  // Up to the lip the ground's own water shows; the sheet takes over where it bends.
+  a *= smoothstep(uLip * 0.55, uLip, s);
   gl_FragColor = vec4(col, a * 0.95);
 }`;
 
@@ -165,17 +166,18 @@ export class Waterfalls {
       { p: mid.clone().add(lift).lerp(over, 0.55), fall: 0 },
       { p: over, fall: 0.001 },
     ];
-    const N = 26;
+    const N = 34;
     for (let i = 1; i <= N; i++) {
-      const u = i / N;
-      const drop = FALL * u * u * 0.55 + FALL * u * 0.45;
+      const u = (i / N) ** 1.6;
+      const drop = FALL * (0.55 * u * u + (0.45 * u * u) / (u + 0.05)); // level at the lip, so the sheet bends over it
       pts.push({ p: over.clone().addScaledVector(out, 0.75 * (1 - Math.exp(-u * 7))).add(new Vector3(0, -drop, 0)), fall: u });
     }
 
     const pos: number[] = [], flow: number[] = [], nor: number[] = [], idx: number[] = [];
-    let s = 0;
+    let s = 0, toLip = 0;
     pts.forEach(({ p, fall }, i) => {
       if (i) s += p.distanceTo(pts[i - 1].p);
+      if (i === 3) toLip = s;
       const next = pts[Math.min(i + 1, pts.length - 1)].p, prev = pts[Math.max(i - 1, 0)].p;
       const n = new Vector3().crossVectors(next.clone().sub(prev), side).normalize();
       if (n.dot(out) + n.y < 0) n.negate();
@@ -208,6 +210,7 @@ export class Waterfalls {
         uniforms: {
           ...world,
           uAnchor: { value: [edge.x, edge.z] },
+          uLip: { value: toLip },
           uDeep: { value: lin(propColors.waterDeep) },
           uLight: { value: lin(propColors.waterLight) },
           uFoam: { value: lin(propColors.waterFoam) },

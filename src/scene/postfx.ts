@@ -99,27 +99,66 @@ uniform sampler2D tSrc;
 uniform vec2 uStep;
 varying vec2 vUv;
 void main() {
-  vec3 c = vec3(0.0);
+  vec4 c = vec4(0.0);
   float ws = 0.0;
   for (int i = -7; i <= 7; i++) {
     float w = exp(-float(i * i) * 0.055);
-    c += texture2D(tSrc, vUv + uStep * float(i)).rgb * w;
+    c += texture2D(tSrc, vUv + uStep * float(i)) * w;
     ws += w;
   }
-  gl_FragColor = vec4(c / ws, 1.0);
+  gl_FragColor = c / ws;
 }`;
 
-const REFLECT = /* glsl */ `
-uniform sampler2D tStreak;
+/** What standing water mirrors, at half size; alpha marks where there is water. Blurred before use. */
+const MIRROR = /* glsl */ `
 uniform sampler2D tScene;
 uniform sampler2D tDepth;
 uniform sampler2D uSkyTex;
 uniform mat4 uViewProj;
 uniform mat4 uInvViewProj;
 uniform float uTime;
+varying vec2 vUv;
+${NOISE_GLSL}
+void main() {
+  gl_FragColor = vec4(0.0);
+  if (1.0 - texture2D(tScene, vUv).a < 0.4) return;
+  vec3 p = (uInvViewProj * vec4(vec3(vUv, texture2D(tDepth, vUv).r) * 2.0 - 1.0, 1.0)).xyz;
+  vec2 swell = (vec2(vnoise(p.xz * 2.2 + uTime * 0.7), vnoise(p.zx * 2.2 - uTime * 0.6)) - 0.5) * 0.06;
+  vec3 ray = normalize(vec3(-1.0 + swell.x, 1.0, -1.0 + swell.y));
+  vec3 sky = texture2D(uSkyTex, vec2(vUv.x + swell.x * 0.2, 0.98 - vUv.y * 0.35 + swell.y * 0.1)).rgb * vec3(1.3, 2.3, 2.5) + vec3(0.03, 0.075, 0.1);
+  vec3 mirror = sky;
+  float stride = REACH / float(STEPS);
+  for (int i = 0; i < STEPS; i++) {
+    float t = stride * (float(i) + 0.6);
+    vec3 q = (uViewProj * vec4(p + ray * t, 1.0)).xyz * 0.5 + 0.5;
+    if (q.y > 1.0) break;
+    float gap = q.z - texture2D(tDepth, q.xy).r;
+    if (gap < 0.0001 || gap > 0.0036) continue;
+    // Close in on the surface, or the image would step with the stride.
+    float a = t - stride, b = t;
+    for (int j = 0; j < 4; j++) {
+      float mid = (a + b) * 0.5;
+      vec3 m = (uViewProj * vec4(p + ray * mid, 1.0)).xyz * 0.5 + 0.5;
+      if (m.z - texture2D(tDepth, m.xy).r > 0.0001) { b = mid; q = m; } else a = mid;
+    }
+    // Things standing over the water show clearly; the farther up they are, the more the sky takes over.
+    vec3 hit = min(texture2D(tScene, q.xy).rgb, vec3(1.5)) * vec3(0.6, 0.7, 0.75);
+    mirror = mix(mix(sky * 0.45, hit, 0.85), sky, smoothstep(0.12, 0.8, b / REACH));
+    break;
+  }
+  gl_FragColor = vec4(mirror, 1.0);
+}`;
+
+/** Lays the streaks on wet ground and the blurred mirror image on water, stirred by raindrop rings. */
+const REFLECT = /* glsl */ `
+uniform sampler2D tStreak;
+uniform sampler2D tMirror;
+uniform sampler2D tScene;
+uniform sampler2D tDepth;
+uniform mat4 uInvViewProj;
+uniform float uTime;
 uniform float uRain;
 uniform vec3 uFlashColor;
-uniform vec3 uHaze;
 uniform float uFlash;
 varying vec2 vUv;
 ${NOISE_GLSL}
@@ -148,54 +187,18 @@ void main() {
   vec4 s = texture2D(tScene, vUv);
   float k = 1.0 - s.a;
   if (k < 0.012) { gl_FragColor = vec4(s.rgb, 1.0); return; }
-  float z = texture2D(tDepth, vUv).r;
-  vec3 p = (uInvViewProj * vec4(vec3(vUv, z) * 2.0 - 1.0, 1.0)).xyz;
-  float water = smoothstep(0.4, 0.7, k);
-  if (water <= 0.0) {
-    // Rough wet ground: soft streaks, broken up by the unevenness of the turf.
-    vec2 wob = (vec2(vnoise(p.xz * 2.2), vnoise(p.zx * 2.2 + 7.1)) - 0.5) * vec2(0.0035, 0.016);
-    gl_FragColor = vec4(s.rgb + texture2D(tStreak, vUv + wob).rgb * k * STREAK_GAIN, 1.0);
-    return;
+  vec3 p = (uInvViewProj * vec4(vec3(vUv, texture2D(tDepth, vUv).r) * 2.0 - 1.0, 1.0)).xyz;
+  float water = smoothstep(0.38, 0.62, k);
+  // Rough wet ground: soft streaks, broken up by the unevenness of the turf.
+  vec2 wob = (vec2(vnoise(p.xz * 2.2), vnoise(p.zx * 2.2 + 7.1)) - 0.5) * vec2(0.0035, 0.016);
+  vec3 c = s.rgb + texture2D(tStreak, vUv + wob).rgb * k * STREAK_GAIN * (1.0 - water);
+  if (water > 0.0) {
+    vec2 rip = ripples(p.xz) * water;
+    vec4 m = texture2D(tMirror, vUv + rip * 0.006);
+    c = mix(c, m.rgb / max(m.a, 0.02), k * 0.8 * water * smoothstep(0.02, 0.2, m.a));
+    // The rings themselves catch the sky.
+    c += (vec3(0.30, 0.38, 0.46) + uFlashColor * uFlash) * max(dot(rip, vec2(-0.6, -0.5)), 0.0) * 0.3;
   }
-  vec2 rip = water > 0.0 ? ripples(p.xz) * water : vec2(0.0);
-  float stride = REACH / float(STEPS);
-  const int rays = 3;
-  vec3 sum = vec3(0.0);
-  for (int n = 0; n < rays; n++) {
-    // The same three rays for every pixel, a hair apart, so the image is soft but never grainy.
-    float share = (float(n) - 1.0) / 3.0;
-    vec2 swell = rip * 0.13 + (vec2(vnoise(p.xz * 2.2 + uTime * 0.7), vnoise(p.zx * 2.2 - uTime * 0.6)) - 0.5) * 0.05;
-    vec2 rough = swell + vec2(share, -share) * 0.03;
-    vec3 ray = normalize(vec3(-1.0 + rough.x, 1.0, -1.0 + rough.y));
-    vec3 mirror = texture2D(uSkyTex, vec2(vUv.x + rough.x * 0.2, 0.98 - vUv.y * 0.35 + rough.y * 0.1)).rgb * vec3(1.3, 2.3, 2.5) + vec3(0.03, 0.075, 0.1);
-    for (int i = 0; i < STEPS; i++) {
-      float t = stride * (float(i) + 0.6 + share);
-      vec3 q = (uViewProj * vec4(p + ray * t, 1.0)).xyz * 0.5 + 0.5;
-      if (q.y > 1.0) break;
-      float gap = q.z - texture2D(tDepth, q.xy).r;
-      if (gap > 0.0001 && gap < 0.0036) {
-        // Close in on the surface, or the image would step with the stride.
-        float a = t - stride, b = t;
-        for (int j = 0; j < 4; j++) {
-          float mid = (a + b) * 0.5;
-          vec3 m = (uViewProj * vec4(p + ray * mid, 1.0)).xyz * 0.5 + 0.5;
-          if (m.z - texture2D(tDepth, m.xy).r > 0.0001) { b = mid; q = m; } else a = mid;
-        }
-        if (q.z - texture2D(tDepth, q.xy).r > 0.0009) continue; // it slipped behind an edge
-        // Dark things barely show in water this shallow; lamps, windows and glowing caps do.
-        vec3 hit = min(texture2D(tScene, q.xy).rgb, vec3(mix(1.2, 1.7, water))) * vec3(0.66, 0.74, 0.78);
-        hit = mix(hit, max(hit, mirror * 0.85), water);
-        mirror = mix(hit, mirror, smoothstep(0.55, 1.0, t / REACH));
-        break;
-      }
-    }
-    sum += mirror;
-  }
-  vec3 mirror = sum / float(rays);
-  // Wet grass only adds light; water replaces what is under it.
-  vec3 c = mix(s.rgb + max(mirror - uHaze - vec3(0.03, 0.075, 0.1), 0.0) * k * 1.4, mix(s.rgb, mirror, k * 0.8), water);
-  // The rings themselves catch the sky.
-  c += (vec3(0.30, 0.38, 0.46) + uFlashColor * uFlash) * max(dot(rip, vec2(-0.6, -0.5)), 0.0) * 0.3;
   gl_FragColor = vec4(c, 1.0);
 }`;
 
@@ -260,7 +263,9 @@ export class PostFx {
   private readonly wetRT: WebGLRenderTarget;
   private readonly reflect: ShaderMaterial;
   private readonly streakRT = [0, 1].map(() => new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false }));
+  private readonly mirrorRT = [0, 1].map(() => new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false }));
   private readonly streak: ShaderMaterial;
+  private readonly mirror: ShaderMaterial;
   private readonly streakBlur: ShaderMaterial;
   private readonly mips: WebGLRenderTarget[] = [];
   private readonly down: ShaderMaterial;
@@ -284,20 +289,27 @@ export class PostFx {
     });
     this.streak.defines = { STEPS: isPhone ? 14 : 26 };
     this.streakBlur = pass(STREAK_BLUR, { tSrc: { value: null }, uStep: { value: new Vector2() } });
-    this.reflect = pass(REFLECT, {
-      tStreak: { value: this.streakRT[0].texture },
+    this.mirror = pass(MIRROR, {
       tScene: { value: this.sceneRT.texture },
       tDepth: { value: this.sceneRT.depthTexture },
       uSkyTex: world.uSkyTex,
       uTime: world.uTime,
-      uRain: world.uRain,
-      uHaze: world.uHaze,
-      uFlash: world.uFlash,
-      uFlashColor: world.uFlashColor,
       uViewProj: viewProj,
       uInvViewProj: invViewProj,
     });
-    this.reflect.defines = { STEPS: isPhone ? 10 : 22, REACH: '7.0', STREAK_GAIN: '1.9' };
+    this.mirror.defines = { STEPS: isPhone ? 12 : 22, REACH: '7.0' };
+    this.reflect = pass(REFLECT, {
+      tMirror: { value: this.mirrorRT[0].texture },
+      tStreak: { value: this.streakRT[0].texture },
+      tScene: { value: this.sceneRT.texture },
+      tDepth: { value: this.sceneRT.depthTexture },
+      uTime: world.uTime,
+      uRain: world.uRain,
+      uFlash: world.uFlash,
+      uFlashColor: world.uFlashColor,
+      uInvViewProj: invViewProj,
+    });
+    this.reflect.defines = { STREAK_GAIN: '1.9' };
     this.down = pass(DOWN, { tSrc: { value: null }, uTexel: { value: new Vector2() }, uFirst: { value: 0 } });
     this.up = pass(UP, { tSrc: { value: null }, uTexel: { value: new Vector2() }, uGain: { value: 1 } }, AdditiveBlending);
     this.final = pass(FINAL, {
@@ -319,7 +331,7 @@ export class PostFx {
     const H = Math.max(1, Math.floor(h * dpr));
     this.sceneRT.setSize(W, H);
     this.wetRT.setSize(W, H);
-    for (const t of this.streakRT) t.setSize(Math.max(1, Math.round(w / 2)), Math.max(1, Math.round(h / 2)));
+    for (const t of [...this.streakRT, ...this.mirrorRT]) t.setSize(Math.max(1, Math.round(w / 2)), Math.max(1, Math.round(h / 2)));
     // Bloom works at half CSS resolution whatever the screen density, so its reach stays the same.
     this.mips.forEach((m, i) => m.setSize(Math.max(1, Math.round(w / 2 ** (i + 1))), Math.max(1, Math.round(h / 2 ** (i + 1)))));
     this.final.uniforms.uTexel.value.set(1 / W, 1 / H);
@@ -356,7 +368,7 @@ export class PostFx {
     r.autoClear = false;
     let lit = this.sceneRT.texture;
     if (this.reflections) {
-      const u = this.reflect.uniforms;
+      const u = this.mirror.uniforms;
       (u.uViewProj.value as Matrix4).multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       (u.uInvViewProj.value as Matrix4).copy(u.uViewProj.value).invert();
       const [a, b] = this.streakRT, blur = this.streakBlur.uniforms;
@@ -367,6 +379,14 @@ export class PostFx {
       blur.tSrc.value = b.texture;
       blur.uStep.value.set(0.8 / a.width, 0);
       this.pass(this.streakBlur, a);
+      const [c, d] = this.mirrorRT;
+      this.pass(this.mirror, c);
+      blur.tSrc.value = c.texture;
+      blur.uStep.value.set(0, 0.55 / c.height);
+      this.pass(this.streakBlur, d);
+      blur.tSrc.value = d.texture;
+      blur.uStep.value.set(0.3 / c.width, 0);
+      this.pass(this.streakBlur, c);
       this.pass(this.reflect, this.wetRT);
       lit = this.wetRT.texture;
     }

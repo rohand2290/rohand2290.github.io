@@ -7,7 +7,7 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 | 1 | Mushrooms, lighthouse roof, rocks | 4.8 | 7.1 | 1 | 0 | open |
 | 2 | Clouds and sky | 5.5 | 7.1 | 1 | 0 | open |
 | 3 | Light, shadow, color separation | 6.0 | 7.2 | 2 | 0 | open |
-| 4 | Water, waterfalls, puddles, rain | 5.2 | 6.3 | 2 | 0 | open |
+| 4 | Water, waterfalls, puddles, rain | 5.2 | 6.9 | 3 | 0 | open |
 | 5 | Island composition, props, focal points | 6.3 | 7.3 | 1 | 0 | open |
 | 6 | Player, creatures, motion | 4.5 | 7.3 | 1 | 0 | open |
 | 7 | Interface and phones | 6.2 | 6.9 | 1 | 0 | open |
@@ -127,3 +127,12 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 - New shot: `flow` (four frames, a fifth of a second apart). JS 251.6 KB gzipped.
 - Before set `shots/r8`, accepted set `shots/r9` (all views).
 - Next round: area 4 (6.3) is still the lowest, so it goes again.
+
+### Round 10: area 4, water, waterfalls, puddles, rain. Accepted.
+
+- Change: water mirrors in its own half-size pass, blurred, fading to sky with height and stirred by raindrop rings. Puddles have soft edges and a damp margin, and dry up in clear weather. The stream's own surface runs over the lip, and the sheet bends over the edge before it drops. Softer, wider flow highlights.
+- Critic: new 6.9, old 5.9. It could not judge speed, looping, shimmer, stability of reflections as things move, or stream motion on phones.
+- Flaws: (1) `flow`: the main Campus puddle shows a flat mauve slab with a hard vertical edge that doesn't read as the hall, and the player has no clear reflection, only a dark disc underfoot. The old puddles were easier to read here. (2) `fallclose`, `flow2`: at the lip, teal turns pale blue along a nearly straight, comb-toothed line, with no thickness, curl or foam. (3) `grove`, `pondclose-phone`, `labclose`: many puddles are faint lawn-colored outlines, weaker than the light streaks suggest.
+- Next idea for this area (its last round before parking): find what the slab is (probably a wall whose hidden faces the screen can't show) and fall back to sky where the ray lands behind something. Stronger, darker puddles, fewer of them. A foam roll along the lip, whitening at a different distance for each strand.
+- Before set `shots/r9`, accepted set `shots/r10` (all views).
+- Next round: areas 4 and 7 tie at 6.9. Area 7 goes next, since it has had one round and water three.
