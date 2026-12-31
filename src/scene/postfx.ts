@@ -112,8 +112,9 @@ void main() {
   int rays = water > 0.5 ? 3 : 4;
   vec3 sum = vec3(0.0);
   for (int n = 0; n < rays; n++) {
-    float grain = hash21(gl_FragCoord.xy + 0.37 + float(n) * 17.3);
-    vec2 blade = (vec2(vnoise(p.xz * 4.5), vnoise(p.zx * 4.5 + 7.1)) - 0.5) * 0.1 + (vec2(grain, hash21(gl_FragCoord.yx + 7.1 + float(n) * 9.1)) - 0.5) * 0.05;
+    // Evenly spread offsets (interleaved gradient noise, one share per ray) blur instead of speckling.
+    float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + float(n) / float(rays));
+    vec2 blade = (vec2(vnoise(p.xz * 4.5), vnoise(p.zx * 4.5 + 7.1)) - 0.5) * 0.1 + (vec2(grain, fract(grain * 2.0 + float(n) * 0.618)) - 0.5) * 0.05;
     vec2 swell = rip * 0.13 + (vec2(vnoise(p.xz * 2.2 + uTime * 0.7), vnoise(p.zx * 2.2 - uTime * 0.6)) - 0.5) * 0.05;
     vec2 rough = mix(blade, swell, water);
     vec3 ray = normalize(vec3(-1.0 + rough.x, 1.0, -1.0 + rough.y));

@@ -94,14 +94,14 @@ export const world = {
 export function setMood(clear: boolean) {
   const set = (u: { value: Color }, hex: string, k: number) => u.value.copy(lin(hex, k));
   if (clear) {
-    set(world.uKey, mix(rp.rose, rp.text, 0.35), 1.35);
-    set(world.uSky, mix(rp.iris, rp.text, 0.4), 0.62);
+    set(world.uKey, mix(rp.rose, rp.gold, 0.35), 1.95);
+    set(world.uSky, mix(rp.iris, rp.pine, 0.1), 0.62);
     set(world.uGround, rp.iris, 0.34);
     set(world.uRim, rp.gold, 0.55);
     set(world.uHaze, mix(rp.overlay, rp.iris, 0.2), 1);
   } else {
-    set(world.uKey, mix(rp.text, rp.foam, 0.3), 1.12);
-    set(world.uSky, mix(rp.iris, rp.text, 0.45), 0.5);
+    set(world.uKey, mix(rp.text, rp.foam, 0.22), 1.75);
+    set(world.uSky, mix(rp.iris, rp.pine, 0.18), 0.5);
     set(world.uGround, mix(rp.iris, rp.pine, 0.4), 0.3);
     set(world.uRim, mix(rp.foam, rp.text, 0.3), 0.5);
     set(world.uHaze, mix(rp.overlay, rp.iris, 0.08), 1);
@@ -256,6 +256,7 @@ uniform sampler2D uSkyTex;
 uniform vec2 uRes;
 uniform float uPx;
 uniform float uWet;
+uniform vec4 uIslands[${MAX_ISLANDS}];
 const vec3 VIEW = vec3(0.57735);
 
 float keyShadow(vec3 p, vec3 n) {
@@ -282,6 +283,17 @@ float contact(vec3 p, vec3 n, float h) {
   return 1.0 - clamp(mix(wallShade, flatShade, max(n.y, 0.0)), 0.0, 0.85);
 }
 
+/**
+ * How much of the key light the clouds let through: broad, slow shade over the world, and a soft
+ * pool on the middle of each island, so the eye lands on the props and the rims fall away.
+ */
+float opening(vec3 p, int isl) {
+  vec4 i = uIslands[isl];
+  float r = length(p.xz - i.xy) / max(i.z, 0.1);
+  float drift = vnoise(p.xz * 0.11 + vec2(uTime * 0.035, uTime * 0.02));
+  return mix(1.16, 0.7, smoothstep(0.3, 1.05, r)) * mix(0.74, 1.12, smoothstep(0.25, 0.7, drift));
+}
+
 /** All light arriving at a surface point, before its own color. */
 vec3 lightAt(vec3 p, vec3 n, vec3 m, float gloss, int isl, float ao, out vec3 spec) {
   float up = n.y * 0.5 + 0.5;
@@ -289,7 +301,7 @@ vec3 lightAt(vec3 p, vec3 n, vec3 m, float gloss, int isl, float ao, out vec3 sp
   vec3 l = mix(uGround, uSky, up) * ao;
   spec = uSky * 0.12;
   if (key > 0.0) {
-    float s = keyShadow(p, n);
+    float s = keyShadow(p, n) * opening(p, isl);
     l += uKey * key * s * mix(ao, 1.0, 0.5);
     spec += uKey * s * pow(max(dot(m, normalize(uKeyDir + VIEW)), 0.0), gloss) * 0.55;
   }
@@ -302,9 +314,13 @@ vec3 lightAt(vec3 p, vec3 n, vec3 m, float gloss, int isl, float ao, out vec3 sp
     float fall = (1.0 - q) * (1.0 - q) / (1.0 + 1.5 * q);
     float ndl = clamp(dot(n, normalize(d)) * 0.7 + 0.3, 0.0, 1.0) * (0.6 + 0.4 * n.y);
     vec3 lc = uLampColor[isl * ${LAMPS} + i] * fall;
-    l += lc * ndl * mix(ao, 1.0, 0.4);
-    // A wet surface smears a lamp into a soft streak toward the viewer.
-    spec += lc * pow(max(dot(m, normalize(normalize(d) + VIEW)), 0.0), gloss * 0.6) * 1.5;
+    l += lc * ndl * mix(ao, 1.0, 0.4) * 1.1;
+    // Wet ground scatters some of the lamp in the lamp's own color, so pools are gold, not green.
+    // The shine uses the smooth normal except on water: rough wet turf blurs it to one soft shape.
+    float still = smoothstep(60.0, 150.0, gloss);
+    vec3 tint = lc / max(max(lc.r, max(lc.g, lc.b)), 1e-4); // deepens the lamp's hue
+    vec3 half_ = normalize(normalize(d) + VIEW);
+    spec += lc * tint * (0.62 * ndl * (1.0 - still) + pow(max(dot(normalize(mix(n, m, max(still, 0.12))), half_), 0.0), mix(9.0, 96.0, still)) * mix(0.3, 1.5, still));
   }
   // Back light: only surfaces tipped away from the viewer catch it, so it draws edges.
   l += uRim * max(dot(n, normalize(vec3(-0.75, 0.25, -0.6))), 0.0);
@@ -326,8 +342,8 @@ vec3 air(vec3 c, vec3 p, float h) {
 
 const FRAG = /* glsl */ `
 precision highp int;
-${LIGHT_PARS}
 ${NOISE_GLSL}
+${LIGHT_PARS}
 varying vec3 vPos;
 varying vec3 vNormal;
 varying vec3 vAlbedo;
@@ -385,6 +401,10 @@ void main() {
   n = bevel(n);
   #endif
   float h = vPos.y - uTops[vIsland];
+  #ifdef TERRAIN
+  // The level lawn is one surface: thin, slightly tilted triangles in it would catch the light as slivers.
+  n = normalize(mix(n, vec3(0.0, 1.0, 0.0), (1.0 - smoothstep(0.12, 0.3, abs(h))) * step(0.6, n.y)));
+  #endif
   vec3 albedo = vAlbedo;
   float ao = contact(vPos, n, h);
   float up = smoothstep(0.35, 0.75, n.y);
@@ -396,7 +416,7 @@ void main() {
   albedo *= 0.94 + 0.2 * broad + 0.1 * (fine - 0.5);
 
   // Wet sheen: patchy on level ground, thinner on walls.
-  float wet = uWet * mix(0.35, 0.35 + 0.65 * smoothstep(0.4, 0.75, broad), up);
+  float wet = uWet * mix(0.35, 0.62 + 0.3 * smoothstep(0.3, 0.8, broad), up);
   albedo *= 1.0 - 0.1 * wet;
   vec3 m = normalize(n + (vec3(vnoise(vPos.xz * 5.0 + vPos.y * 3.0), 0.5, vnoise(vPos.zx * 5.0 + 31.0 - vPos.y * 3.0)) - 0.5) * 0.3);
   float gloss = 34.0;
@@ -409,6 +429,7 @@ void main() {
 
   #ifdef TERRAIN
   float lawn = up * step(-0.9, h);
+  reflective *= 1.0 - lawn; // turf only scatters light; mirrors are for tiles, planks and water
   // Grass: soft drifts of lighter growth. Rock: faint level strata.
   albedo = mix(albedo * (0.84 + 0.3 * vnoise(vec2(vPos.y * 3.2 + broad, 4.0))), albedo * mix(vec3(0.9, 0.96, 1.02), vec3(1.14, 1.1, 0.98), vnoise(vPos.xz * 0.32 + 5.0)), lawn);
   albedo *= 1.0 + (vnoise(vPos.xz * vec2(9.0, 9.0)) - 0.5) * 0.12 * lawn;
@@ -455,7 +476,7 @@ void main() {
   col += albedo * uGlow;
   #ifdef TERRAIN
   // Cloud light caught by the rock, strongest under the lip: this is what cuts each island out of the sky.
-  col += albedo * vec3(0.62, 0.74, 1.0) * (1.0 - lawn) * (0.35 + 0.95 * exp(min(h, 0.0) * 0.55));
+  col += albedo * vec3(0.62, 0.74, 1.0) * (1.0 - lawn) * (0.12 + 1.15 * exp(min(h, 0.0) * 0.9));
   col *= 1.0 + 0.16 * lawn;
   #endif
   col = air(col, vPos, h);

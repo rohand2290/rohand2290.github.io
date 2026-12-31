@@ -6,7 +6,7 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Mushrooms, lighthouse roof, rocks | 4.8 | 7.1 | 1 | 0 | open |
 | 2 | Clouds and sky | 5.5 | 7.1 | 1 | 0 | open |
-| 3 | Light, shadow, color separation | 6.0 | 6.0 | 0 | 0 | open |
+| 3 | Light, shadow, color separation | 6.0 | 6.6 | 1 | 0 | open |
 | 4 | Water, waterfalls, puddles, rain | 5.2 | 6.7 | 1 | 0 | open |
 | 5 | Island composition, props, focal points | 6.3 | 6.3 | 0 | 0 | open |
 | 6 | Player, creatures, motion | 4.5 | 7.3 | 1 | 0 | open |
@@ -69,3 +69,13 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 - This critic's own area scores, for reference only (not blind pairs, so not counted toward "done"): 1: 7.5, 2: 6.5, 3: 7, 4: 6.5, 5: 7, 6: 7, 7: 6.5.
 - Nothing to reopen: every area is still open.
 - Next round: area 3 (6.0) is now the lowest, then 7 (6.2) and 5 (6.3). Next whole-site check is due after round 8.
+
+### Round 5: area 3, light, shadow, color separation. Accepted, narrowly.
+
+- Change: smooth lamp pools in each lamp's own hue, centered under the lamp. Stronger key light with cooler shadows, broad cloud shade and a brighter middle on each island. Darker rock with a lit lip. Turf no longer mirrors anything. Level lawn shares one normal, which removed the stray sliver. Evenly spread reflection rays in place of random ones.
+- Critic: new 6.6, old 6.3, "narrowly". It could not judge shimmer, reflection stability in motion, beam sweep or flicker.
+- Flaws: (1) lamplight turns teal grass a chalky khaki, and shadows inside the pool go rusty brown (`heroside`). (2) The Arcade ground looks dry in heavy rain: neon leaves almost no reflection. The old version was better on wet ground. (3) The Campus plinth, steps and cat clip to white, and a blue-violet wash merges the Grove's ground, shadows and mushrooms.
+- Own note: evenly spread rays leave a faint regular pattern in the Grove stream and right pond, up close.
+- Next idea for this area: keep the pools, and add storm-only wet reflections as soft vertical streaks below each lamp, window and neon tube, blurred in their own pass and fading with distance. Less scatter where ground is in shadow, lower lamp power on white walls, less violet scatter in the Grove.
+- Before set `shots/r4`, accepted set `shots/r5` (all views).
+- Next round: area 7 (6.2) is now the lowest, then 5 (6.3).
