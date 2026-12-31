@@ -4,7 +4,8 @@ import '@fontsource/ibm-plex-mono/latin-400.css';
 import './styles/tokens.css';
 import './styles/ui.css';
 
-import { findItem, islandById, itemsByIsland, world as worldSpec } from './content/load';
+import { findItem, islandById, itemsByIsland, world as worldContent } from './content/load';
+import { phoneLayout } from './world/layout';
 import type { ScreenRect } from './scene/camera';
 import type { WeatherMode, World } from './scene/world';
 import { initHeader } from './ui/header';
@@ -37,11 +38,13 @@ const canvas = $<HTMLCanvasElement>('world');
 const header = document.querySelector<HTMLElement>('.site-header')!;
 const navEl = document.querySelector<HTMLElement>('.island-nav')!;
 const announcer = $('announcer');
-const islandIds = worldSpec.islands.map((i) => i.id);
-
 const reducedQuery = matchMedia('(prefers-reduced-motion: reduce)');
 const phoneQuery = matchMedia('(max-width: 640px)');
 const isPhone = phoneQuery.matches || (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700);
+
+// Chosen once: turning a tablet mid-visit shouldn't move the ground under the character.
+const worldSpec = phoneQuery.matches ? phoneLayout(worldContent) : worldContent;
+const islandIds = worldSpec.islands.map((i) => i.id);
 
 // ---------- State ----------
 const state = {
@@ -147,6 +150,8 @@ function freeRect(withNote: boolean): ScreenRect {
     if (phoneQuery.matches) r.bottom = Math.min(r.bottom, n.top - 12);
     else r.left = Math.max(r.left, n.right + 24);
   }
+  // Room for the Read button that docks above the nav on phones.
+  else if (phoneQuery.matches) r.bottom -= 60;
   if (r.bottom - r.top < 120) r.bottom = Math.min(h, r.top + 120);
   return r;
 }
@@ -362,7 +367,7 @@ document.fonts?.ready.then(() => {
   measureChrome();
 });
 
-/** The floating prompt over the character's head: cross a bridge, or read a sign or object. */
+/** The prompt beside the character's feet (docked above the nav on touch screens): cross a bridge, or read a sign or object. */
 function updateHint() {
   if (!player || !world) return;
   const c = player.controller;
@@ -376,9 +381,7 @@ function updateHint() {
     if (thing) text = thing.item ? `Read: ${findItem(thing.island, thing.item)?.title ?? 'note'}` : 'Read';
   }
   if (!text) return hint.update(null);
-  const head = player.focusPoint;
-  head.y += 1.9; // above the umbrella
-  const p = world.project(head);
+  const p = world.project(player.position);
   hint.update(text, p.x, p.y);
 }
 

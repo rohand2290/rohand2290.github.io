@@ -1,5 +1,5 @@
 /**
- * The small floating prompt above the character ("E  Cross to The Lab", later "E  Read").
+ * The small prompt beside the character's feet, where it hides neither them nor what they are looking at ("E  Cross to The Lab", later "E  Read").
  * It's a real button, so a tap or click does the same as pressing E.
  */
 export class PlayerHint {
@@ -26,7 +26,7 @@ export class PlayerHint {
     root.appendChild(this.el);
   }
 
-  /** Shows `text` centred above screen point (x, y), or hides the hint when text is null. */
+  /** Shows `text` below and to the right of screen point (x, y), or hides the hint when text is null. */
   update(text: string | null, x = 0, y = 0) {
     if (!text) {
       if (!this.el.hidden) this.el.hidden = true;
@@ -39,6 +39,7 @@ export class PlayerHint {
       this.el.hidden = false;
       this.size = { w: this.el.offsetWidth, h: this.el.offsetHeight };
     }
-    this.el.style.transform = `translate(${Math.round(x - this.size.w / 2)}px, ${Math.round(y - this.size.h)}px)`;
+    const left = Math.min(window.innerWidth - this.size.w - 8, x + 14);
+    this.el.style.transform = `translate(${Math.round(left)}px, ${Math.round(y + 10)}px)`;
   }
 }

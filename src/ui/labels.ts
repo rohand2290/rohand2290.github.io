@@ -5,7 +5,7 @@ export interface LabelHandlers {
   hover(id: string | null): void;
 }
 
-/** Dark plate signs that float above each island, positioned from the 3D anchor every frame. */
+/** Dark plate signs that hang below each island, clear of everything on it, positioned from the 3D anchor every frame. */
 export class Labels {
   private readonly els = new Map<string, HTMLButtonElement>();
   private readonly sizes = new Map<string, { w: number; h: number }>();
@@ -38,7 +38,7 @@ export class Labels {
     // Nudge a sign fully on screen when its island is near an edge; let it go when the island has left.
     const onScreen = x >= 0 && x <= window.innerWidth;
     const left = onScreen ? Math.min(window.innerWidth - size.w - 4, Math.max(4, x - size.w / 2)) : x - size.w / 2;
-    el.style.transform = `translate(${Math.round(left)}px, ${Math.round(y - size.h)}px)`;
+    el.style.transform = `translate(${Math.round(left)}px, ${Math.round(y)}px)`;
     el.classList.add('placed');
   }
 

@@ -68,6 +68,7 @@ button, a { font: inherit; color: inherit; }
   line-height: 1.1;
   color: var(--text);
 }
+.site-name, .tagline { text-shadow: 0 1px 0 var(--base), 0 0 12px var(--base); }
 .tagline { margin: 10px 0 0; color: var(--text); font-size: var(--size-body); }
 .controls { display: flex; gap: 16px; flex-wrap: wrap; justify-content: flex-end; }
 
@@ -82,7 +83,7 @@ button, a { font: inherit; color: inherit; }
   font-size: var(--size-ui);
   line-height: 1;
   color: var(--text);
-  background: var(--overlay);
+  background: var(--plate);
   border: 2px solid var(--line);
   border-radius: 0;
   text-decoration: none;
@@ -120,8 +121,9 @@ button, a { font: inherit; color: inherit; }
   font-size: var(--size-ui);
   line-height: 1;
   color: var(--text);
-  background: var(--surface);
+  background: var(--plate);
   border: 0;
+  border-top: 2px solid var(--line);
   cursor: pointer;
   white-space: nowrap;
   will-change: transform;
@@ -133,14 +135,15 @@ button, a { font: inherit; color: inherit; }
   content: '';
   position: absolute;
   left: 50%;
-  top: calc(100% + 6px);
-  border: 8px solid transparent;
-  border-top-color: var(--gold);
-  transform: translate(-50%, -4px);
+  bottom: calc(100% + 6px);
+  border: 7px solid transparent;
+  border-bottom-color: var(--gold);
+  transform: translate(-50%, 4px);
   opacity: 0;
   transition: opacity 0.15s ease, transform 0.15s ease;
 }
 .label:hover, .label.hover, .label:focus-visible { background: var(--hl-med); }
+.label[aria-current='true'] { border-top-color: var(--gold); color: var(--gold); }
 .label:hover::after, .label.hover::after, .label:focus-visible::after, .label[aria-current='true']::after {
   opacity: 1;
   transform: translate(-50%, 0);
@@ -151,7 +154,7 @@ button, a { font: inherit; color: inherit; }
   position: absolute;
   left: 0; top: 0;
   display: inline-flex; align-items: center; gap: 8px;
-  padding: 6px 10px 6px 6px;
+  padding: 4px 8px 4px 4px;
   font-family: var(--font-pixel);
   font-size: var(--size-ui);
   line-height: 1;
@@ -172,12 +175,30 @@ button, a { font: inherit; color: inherit; }
   font-size: 13px;
 }
 
+/* On touch screens the prompt is a full-size button by the thumb, not a chip under the finger. */
+@media (pointer: coarse) {
+  .player-hint {
+    position: fixed;
+    left: auto; top: auto;
+    right: var(--gutter);
+    bottom: calc(var(--nav-h) + 16px);
+    transform: none !important;
+    min-height: 48px;
+    max-width: calc(100% - var(--gutter) * 2 - 120px);
+    padding: 10px 18px;
+    white-space: normal;
+    line-height: 1.2;
+    color: var(--gold);
+  }
+  .player-hint-key { display: none; }
+}
+
 /* ---------- Touch joystick ---------- */
 .joystick {
   position: fixed;
   left: var(--gutter);
   bottom: calc(var(--nav-h) + 16px);
-  width: 104px; height: 104px;
+  width: 96px; height: 96px;
   border-radius: 50%;
   background: rgba(31, 29, 46, 0.45);
   border: 2px solid rgba(144, 140, 170, 0.6);
@@ -197,8 +218,8 @@ button, a { font: inherit; color: inherit; }
 .joystick-toggle {
   position: fixed;
   left: var(--gutter);
-  bottom: calc(var(--nav-h) + 128px);
-  min-height: 32px; padding: 4px 10px; font-size: 13px;
+  bottom: calc(var(--nav-h) + 118px);
+  min-height: 30px; padding: 4px 8px; font-size: 12px;
   z-index: 4;
 }
 .joystick.unavailable, .joystick-toggle.unavailable { display: none; }
@@ -226,7 +247,7 @@ button, a { font: inherit; color: inherit; }
   gap: 14px;
   max-width: 100%;
 }
-.hint { margin: 0; color: var(--text); text-align: center; }
+.hint { margin: 0; padding: 3px 10px; color: var(--text); background: rgba(25, 23, 36, 0.62); text-align: center; }
 
 /* ---------- Note card ---------- */
 .note {
@@ -356,21 +377,19 @@ button, a { font: inherit; color: inherit; }
 }
 
 @media (max-width: 640px) {
-  .site-header { padding-top: 16px; gap: 10px; }
+  .site-header { padding-top: 14px; gap: 10px; }
   .site-name { font-size: 26px; }
-  .label { padding: 7px 10px; }
+  .controls { gap: 6px; }
+  .controls .btn { padding: 8px 9px; font-size: 13px; }
+  .controls .btn-resume { position: absolute; top: 6px; right: var(--gutter); min-height: 34px; padding: 4px 12px; }
+  .label { padding: 5px 8px; font-size: 13px; }
   .tagline { margin-top: 4px; font-size: 12px; }
   .island-nav { padding: 0 0 calc(12px + env(safe-area-inset-bottom)); gap: 6px; }
-  #nav-list {
-    width: 100%;
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-    padding: 4px var(--gutter);
-    scrollbar-width: none;
-  }
-  #nav-list::-webkit-scrollbar { display: none; }
-  #nav-list li { scroll-snap-align: center; flex: none; }
-  .hint { font-size: 11px; padding: 0 var(--gutter); }
+  /* All five islands fit across the narrowest phones; longer names get more of the width. */
+  #nav-list { width: 100%; gap: 5px; padding: 4px 10px; }
+  #nav-list li { flex: 1 1 auto; }
+  #nav-list .btn { width: 100%; padding: 10px 2px; font-size: clamp(11.5px, 3.5vw, 14px); }
+  .hint { font-size: 11px; padding: 2px 8px; margin: 0 10px; }
 
   /* Notes become a bottom sheet that sits on top of the nav row. */
   .note {

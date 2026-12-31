@@ -20,6 +20,7 @@
   --sky-storm: var(--overlay);
   --sky-clear: var(--hl-med);
   --flash: var(--text);
+  --plate: rgba(31, 29, 46, 0.94);
   --panel-bg: var(--surface);
   --panel-text: var(--text);
   --panel-quiet: #a9a5c0; /* subtle, lifted toward text: 4.5:1 on every plate */
