@@ -1,9 +1,9 @@
 import { Group, Vector3 } from 'three';
 import { propColors } from '../palette';
-import { part } from './creatureParts';
+import { ball, lathe, Sculpt, wingPanel } from './sculpt';
 
 /**
- * Seagulls circling the lighthouse: little low-poly gulls (white body, gold beak, dark wingtips)
+ * Seagulls circling the lighthouse: little rounded gulls (white body, grey-violet wings, gold beak, dark wingtips)
  * that glide round the lamp in wide banked loops, now and then breaking into a few wingbeats.
  * Each gull faces +x in its own frame, with wings spread along ±z.
  */
@@ -26,30 +26,41 @@ interface Gull {
 }
 
 function buildGull(): { root: Group; wings: Wing[] } {
-  const { gullBody: white, gullTip: tip, gullBeak: beak } = propColors;
+  const { gullBody: white, gullWing: wingTop, gullTip: tip, gullBeak: beak } = propColors;
   const root = new Group();
   const body = new Group();
   root.add(body);
 
-  part(body, white, 0, 0, 0, 0.5, 0.15, 0.17);
-  part(body, white, 0.3, 0.05, 0, 0.16, 0.14, 0.14);
-  part(body, beak, 0.42, 0.03, 0, 0.12, 0.04, 0.05);
-  for (const s of [-1, 1]) part(body, tip, 0.33, 0.08, s * 0.071, 0.03, 0.03, 0.01);
-  part(body, white, -0.32, 0.02, 0, 0.18, 0.04, 0.16);
-  part(body, tip, -0.42, 0.02, 0, 0.06, 0.04, 0.12);
+  // A teardrop body laid along x, a round head, a wedge of tail.
+  new Sculpt()
+    .add(lathe([[0, -0.36], [0.05, -0.3], [0.1, -0.1], [0.115, 0.06], [0.08, 0.2], [0, 0.27]], 14), white, { turn: [0, 0, -Math.PI / 2] })
+    .add(ball(0, 14), white, { at: [0.25, 0.05, 0], size: [0.19, 0.17, 0.16] })
+    .add(lathe([[0.032, 0], [0.02, 0.09], [0, 0.13]], 8), beak, { at: [0.32, 0.035, 0], turn: [0, 0, -Math.PI / 2 - 0.12] })
+    .add(ball(0, 8), tip, { at: [0.29, 0.075, 0.068], size: [0.03, 0.03, 0.02] })
+    .add(ball(0, 8), tip, { at: [0.29, 0.075, -0.068], size: [0.03, 0.03, 0.02] })
+    .add(ball(0, 10), white, { at: [-0.36, 0.01, 0], size: [0.24, 0.03, 0.17] })
+    .build(body);
 
   const wings: Wing[] = [];
   for (const side of [-1, 1]) {
     // Inner panel hinges at the shoulder; outer panel hinges at the inner panel's tip.
+    const flip = side < 0 ? Math.PI : 0;
+    // Panels are built along +z; the far side is turned over, so its chord is mirrored back.
+    const panel = (len: number, c0: number, c1: number, sweep: number, thick: number) => {
+      const g = wingPanel(len, c0, c1, sweep, thick);
+      return flip ? g.rotateX(Math.PI) : g;
+    };
     const inner = new Group();
-    inner.position.set(0.04, 0.05, side * 0.08);
+    inner.position.set(0.05, 0.04, side * 0.06);
     body.add(inner);
-    part(inner, white, 0, 0, side * 0.22, 0.24, 0.03, 0.44);
+    new Sculpt().add(panel(0.44, 0.25, 0.2, -0.05, 0.03), wingTop).build(inner);
     const outer = new Group();
-    outer.position.set(-0.02, 0, side * 0.44);
+    outer.position.set(0.05, 0, side * 0.44);
     inner.add(outer);
-    part(outer, white, -0.02, 0, side * 0.17, 0.18, 0.025, 0.34);
-    part(outer, tip, -0.05, 0, side * 0.4, 0.13, 0.025, 0.14);
+    new Sculpt()
+      .add(panel(0.4, 0.2, 0.11, 0.13, 0.022), wingTop)
+      .add(panel(0.2, 0.11, 0.015, 0.1, 0.012), tip, { at: [-0.13, 0, side * 0.4] })
+      .build(outer);
     wings.push({ inner, outer, side });
   }
   return { root, wings };
@@ -60,7 +71,7 @@ export class Gulls {
   private readonly gulls: Gull[] = [];
   private placedStill = false;
 
-  /** `center` is the lighthouse lamp; gulls loop around and a little above it. */
+  /** `center` is the lighthouse lamp; gulls loop around, above the roof. */
   constructor(private readonly center: Vector3, count = 3) {
     for (let i = 0; i < count; i++) {
       const { root, wings } = buildGull();
@@ -70,7 +81,7 @@ export class Gulls {
         root,
         wings,
         radius: 2.6 + i * 0.9,
-        height: 0.9 + ((i * 0.7) % 1.6),
+        height: 3.1 + i * 0.75, // high enough that even the near side of the loop clears the lamp
         speed: (0.42 - i * 0.06) * (i === 1 ? -1 : 1), // one flies the other way round
         phase: (i * Math.PI * 2) / count,
         flapPhase: i * 2.3,

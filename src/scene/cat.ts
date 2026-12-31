@@ -1,6 +1,6 @@
 import { Group, Mesh, Vector3 } from 'three';
 import { propColors } from '../palette';
-import { part, pivot } from './creatureParts';
+import { blob, pivot, spike } from './creatureParts';
 
 /**
  * A ginger cat sitting on the Royce Hall steps: upright chest with a pale bib, front legs
@@ -27,38 +27,38 @@ export class StepCat {
     g.scale.setScalar(1.7);
 
     // Haunches and back paws.
-    part(g, fur, 0, 0.065, -0.03, 0.17, 0.13, 0.2);
-    for (const s of [-1, 1]) part(g, cream, s * 0.07, 0.015, 0.05, 0.05, 0.03, 0.07);
+    blob(g, fur, 0, 0.065, -0.03, 0.22, 0.18, 0.26);
+    for (const s of [-1, 1]) blob(g, cream, s * 0.07, 0.015, 0.05, 0.05, 0.03, 0.07);
     // Upright chest with a cream bib.
-    part(g, fur, 0, 0.17, 0.05, 0.13, 0.17, 0.11);
-    part(g, cream, 0, 0.17, 0.106, 0.09, 0.12, 0.012);
+    blob(g, fur, 0, 0.17, 0.04, 0.17, 0.25, 0.16);
+    blob(g, cream, 0, 0.17, 0.085, 0.11, 0.17, 0.09);
     // Front legs and paws.
     for (const s of [-1, 1]) {
-      part(g, fur, s * 0.035, 0.07, 0.09, 0.04, 0.13, 0.04);
-      part(g, cream, s * 0.035, 0.015, 0.105, 0.045, 0.03, 0.06);
+      blob(g, fur, s * 0.035, 0.07, 0.09, 0.055, 0.17, 0.055);
+      blob(g, cream, s * 0.035, 0.015, 0.105, 0.045, 0.03, 0.06);
     }
 
     // Head on a neck pivot so it can turn.
     const head = pivot(g, 0, 0.27, 0.07);
-    part(head, fur, 0, 0.03, 0, 0.15, 0.12, 0.12);
-    part(head, cream, 0, 0.0, 0.065, 0.075, 0.05, 0.03); // muzzle
-    part(head, nose, 0, 0.022, 0.081, 0.022, 0.016, 0.01);
+    blob(head, fur, 0, 0.03, 0, 0.19, 0.155, 0.155);
+    blob(head, cream, 0, 0.005, 0.06, 0.09, 0.06, 0.05); // muzzle
+    blob(head, nose, 0, 0.024, 0.085, 0.022, 0.016, 0.01);
     for (const s of [-1, 1]) {
-      this.eyes.push(part(head, eye, s * 0.036, 0.045, 0.062, 0.026, 0.028, 0.01));
+      this.eyes.push(blob(head, eye, s * 0.036, 0.04, 0.069, 0.034, 0.038, 0.016));
       const ear = pivot(head, s * 0.045, 0.09, -0.01);
       ear.rotation.z = -s * 0.18;
-      part(ear, fur, 0, 0.03, 0, 0.045, 0.06, 0.025);
-      part(ear, cream, 0, 0.025, 0.013, 0.022, 0.035, 0.004);
+      spike(ear, fur, 0, 0.012, 0, 0.075, 0.085, 0.045);
+      spike(ear, cream, 0, 0.008, 0.013, 0.042, 0.055, 0.025);
       this.ears.push(ear);
     }
     this.head = head;
 
     // Tail: curls out behind and round to one side, with a cream tip.
     const tail = pivot(g, 0.04, 0.03, -0.12);
-    part(tail, fur, 0.04, 0, -0.03, 0.1, 0.035, 0.035);
+    blob(tail, fur, 0.04, 0, -0.03, 0.14, 0.05, 0.05);
     const tip = pivot(tail, 0.09, 0, -0.04);
-    part(tip, fur, 0.04, 0, 0.02, 0.08, 0.035, 0.035);
-    part(tip, cream, 0.09, 0, 0.04, 0.04, 0.035, 0.035);
+    blob(tip, fur, 0.04, 0, 0.02, 0.12, 0.048, 0.048);
+    blob(tip, cream, 0.09, 0, 0.04, 0.055, 0.045, 0.045);
     this.tail = tail;
     this.tailTip = tip;
   }
@@ -70,7 +70,7 @@ export class StepCat {
       this.head.rotation.y = 0;
       this.tail.rotation.y = 0.3;
       this.tailTip.rotation.y = 0.6;
-      for (const e of this.eyes) e.scale.y = 0.028;
+      for (const e of this.eyes) e.scale.y = 0.038;
       return true;
     }
     this.placedStill = false;
@@ -88,7 +88,7 @@ export class StepCat {
 
     // Blink every ~4s.
     const blink = (t % 4.2) < 0.13;
-    for (const e of this.eyes) e.scale.y = blink ? 0.005 : 0.028;
+    for (const e of this.eyes) e.scale.y = blink ? 0.005 : 0.038;
 
     // An ear twitch now and then.
     const flick = (t % 6.1) < 0.18 ? 0.5 : 0;

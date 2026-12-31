@@ -1,43 +1,32 @@
-import { CircleGeometry, Group, Mesh, MeshBasicMaterial, Object3D, type Material } from 'three';
-import { mix, rosePine, palette } from '../palette';
-import { lin, litMaterial } from '../scene/lighting';
-import { shapeGeometry, withBob } from '../scene/voxels';
+import { CircleGeometry, Euler, Group, Mesh, MeshBasicMaterial, Object3D, Quaternion, TorusGeometry, type BufferGeometry } from 'three';
+import { mix, rosePine, palette, propColors } from '../palette';
+import { lin } from '../scene/lighting';
+import { ball, gore, lathe, Sculpt } from '../scene/sculpt';
+import { withBob } from '../scene/voxels';
 import type { Pose } from './animation';
 
 /**
- * The character: a little voxel person in a yellow raincoat with a brick-red umbrella.
- * Built from half-unit voxels: 1 world unit wide, about 2 tall, so it stands at door height
- * next to the buildings. Each limb hangs from its own pivot so the poses can swing it.
+ * The character: a small person in a flared yellow raincoat with a peaked hood, red wellies and a
+ * striped umbrella resting over one shoulder, so the face stays open to the viewer. Everything is
+ * smooth and rounded. Each limb hangs from its own pivot so the poses can swing it.
  */
 
 export const characterColors = {
   coat: palette.warmLight,
-  coatShade: rosePine.rose,
+  coatShade: mix(rosePine.gold, rosePine.love, 0.3),
+  lining: mix(rosePine.gold, rosePine.highlightHigh, 0.6),
   skin: mix(rosePine.rose, rosePine.gold, 0.4),
+  cheek: mix(rosePine.rose, rosePine.love, 0.5),
+  hair: mix(rosePine.overlay, rosePine.love, 0.12),
   pants: palette.dirtShadow,
-  boots: palette.bark,
+  boots: palette.brick,
+  sole: propColors.roycBase,
   eyes: palette.ink,
-  canopy: palette.brick,
-  canopyRim: rosePine.love,
-  handle: palette.bark,
+  canopy: mix(rosePine.love, rosePine.highlightHigh, 0.28),
+  canopyPale: mix(rosePine.rose, rosePine.text, 0.35),
+  canopyUnder: mix(rosePine.love, rosePine.overlay, 0.55),
+  handle: mix(rosePine.rose, rosePine.overlay, 0.7),
 };
-
-const materials = new Map<string, Material>();
-
-function charMaterial(color: string): Material {
-  let m = materials.get(color);
-  if (!m) materials.set(color, (m = litMaterial({ color, box: true })));
-  return m;
-}
-
-/** A box of size (sx, sy, sz) centred at (x, y, z) inside `parent`. */
-function box(parent: Object3D, color: string, x: number, y: number, z: number, sx: number, sy: number, sz: number): Mesh {
-  const mesh = new Mesh(shapeGeometry('cube'), charMaterial(color));
-  mesh.position.set(x, y, z);
-  mesh.scale.set(sx, sy, sz);
-  parent.add(mesh);
-  return mesh;
-}
 
 function pivot(parent: Object3D, x: number, y: number, z: number): Group {
   const g = new Group();
@@ -46,10 +35,30 @@ function pivot(parent: Object3D, x: number, y: number, z: number): Group {
   return g;
 }
 
-const HIP = 0.5;
-const SHOULDER = 0.66;
+/** The hood: a shell open at the front, drawn up and back into a soft peak. */
+function hoodShell(): BufferGeometry {
+  const g = ball(0.98, 28).rotateX(Math.PI / 2 - 0.08); // the opening faces +z, tipped up a touch
+  const p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const k = Math.max(0, y * 1.5 - z * 0.9 - 0.32) ** 2 * 1.5;
+    p.setXYZ(i, x * (1 - k * 0.7), y + k * 0.5, z - k * 0.42);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Overall size: about door height next to the buildings. */
+const SIZE = 0.86;
+const HIP = 0.46;
+const SHOULDER = 0.52;
+const NECK = 0.62;
+const HAND = -0.44;
 /** Forward raise of the umbrella arm while walking (radians). */
-const UMBRELLA_RAISE = 0.85;
+const UMBRELLA_RAISE = 1.0;
+
+const turn = new Euler();
+const wanted = new Quaternion();
 
 export class CharacterModel {
   /** Placed at the character's feet; set its position from the controller. */
@@ -71,56 +80,78 @@ export class CharacterModel {
   constructor() {
     const c = characterColors;
     this.yaw = pivot(this.root, 0, 0, 0);
+    this.yaw.scale.setScalar(SIZE);
     // Rolls side to side at the feet (balance) and bobs while walking.
     this.body = pivot(this.yaw, 0, 0, 0);
 
-    // Legs hang from the hips: trousers, then boots.
-    this.legL = pivot(this.body, 0.2, HIP, 0);
-    this.legR = pivot(this.body, -0.2, HIP, 0);
+    // Legs hang from the hips: trousers into tall wellies with a pale sole.
+    this.legL = pivot(this.body, 0.17, HIP, 0);
+    this.legR = pivot(this.body, -0.17, HIP, 0);
     for (const leg of [this.legL, this.legR]) {
-      box(leg, c.pants, 0, -0.17, 0, 0.32, 0.34, 0.34);
-      box(leg, c.boots, 0, -0.42, 0.03, 0.36, 0.16, 0.42);
+      new Sculpt()
+        .add(lathe([[0.11, -0.3], [0.12, 0.05]], 12), c.pants)
+        .add(lathe([[0.115, -0.44], [0.12, -0.24], [0.15, -0.17], [0.15, -0.14], [0.1, -0.14]], 14), c.boots)
+        .add(ball(), c.boots, { at: [0, -0.375, 0.07], size: [0.26, 0.19, 0.38] })
+        .add(ball(), c.sole, { at: [0, -0.43, 0.06], size: [0.28, 0.07, 0.42] })
+        .build(leg);
     }
 
-    // Torso pivots at the hips so a flinch hunches it forward.
+    // Coat: narrow shoulders flaring to a wide hem. Pivots at the hips so a flinch hunches it.
     this.torso = pivot(this.body, 0, HIP, 0);
-    this.chest = box(this.torso, c.coat, 0, 0.36, 0, 0.88, 0.72, 0.6);
-    box(this.torso, c.coatShade, 0, 0.06, 0, 0.94, 0.14, 0.66); // hem
-    box(this.torso, c.coatShade, 0.0, 0.5, 0.305, 0.08, 0.08, 0.02); // toggles
-    box(this.torso, c.coatShade, 0.0, 0.28, 0.305, 0.08, 0.08, 0.02);
+    const coat = new Sculpt()
+      .add(lathe([[0.3, -0.1], [0.47, -0.13], [0.49, -0.1], [0.47, -0.02]], 24), c.coatShade, { size: [1, 1, 0.86] })
+      .add(lathe([[0.47, -0.02], [0.41, 0.16], [0.34, 0.36], [0.27, 0.52], [0.18, 0.63], [0, 0.66]], 24), c.coat, { size: [1, 1, 0.86] })
+      .add(lathe([[0.02, -0.12], [0.3, -0.1]], 24), c.lining, { turn: [Math.PI, 0, 0], at: [0, -0.22, 0], size: [1, 1, 0.86] });
+    // A placket down the front, and three round toggles.
+    for (const [y, z] of [[0.42, 0.275], [0.24, 0.335], [0.06, 0.385]] as const) {
+      coat.add(ball(0, 10), c.eyes, { at: [0, y, z], size: [0.075, 0.075, 0.05] });
+    }
+    for (const s of [-1, 1]) coat.add(ball(0, 12), c.coatShade, { at: [s * 0.25, 0.1, 0.3], size: [0.17, 0.05, 0.08], turn: [0, s * 0.6, 0] }); // pockets
+    this.chest = coat.build(this.torso);
 
-    // Head with a yellow hood.
-    this.head = pivot(this.torso, 0, 0.72, 0);
-    box(this.head, c.skin, 0, 0.34, 0.02, 0.76, 0.66, 0.7);
-    box(this.head, c.coat, 0, 0.72, -0.02, 0.86, 0.16, 0.82); // hood top
-    box(this.head, c.coat, 0, 0.38, -0.36, 0.86, 0.66, 0.14); // hood back
-    box(this.head, c.coat, 0.41, 0.4, -0.04, 0.08, 0.56, 0.72); // hood sides
-    box(this.head, c.coat, -0.41, 0.4, -0.04, 0.08, 0.56, 0.72);
-    box(this.head, c.eyes, 0.16, 0.36, 0.375, 0.1, 0.13, 0.03);
-    box(this.head, c.eyes, -0.16, 0.36, 0.375, 0.1, 0.13, 0.03);
+    // Head: a round face with a fringe, inside the peaked hood.
+    this.head = pivot(this.torso, 0, NECK, 0);
+    const head = new Sculpt()
+      .add(ball(0, 24), c.skin, { at: [0, 0.32, 0.03], size: [0.7, 0.66, 0.66] })
+      .add(ball(0, 20), c.hair, { at: [0.03, 0.48, 0.05], size: [0.66, 0.4, 0.62], turn: [0.12, 0, -0.14] })
+      .add(hoodShell(), c.coat, { at: [0, 0.34, -0.03], size: [0.88, 0.86, 0.86] })
+      .add(new TorusGeometry(0.363, 0.04, 8, 28), c.coatShade, { at: [0, 0.36, 0.215], turn: [-0.08, 0, 0], size: [1, 0.98, 1] });
+    for (const s of [-1, 1]) {
+      head
+        .add(ball(0, 12), c.eyes, { at: [s * 0.135, 0.29, 0.345], size: [0.085, 0.125, 0.05], turn: [0, s * 0.3, 0] })
+        .add(ball(0, 8), c.sole, { at: [s * 0.135 + 0.018, 0.32, 0.372], size: [0.026, 0.032, 0.02] })
+        .add(ball(0, 10), c.cheek, { at: [s * 0.215, 0.2, 0.3], size: [0.11, 0.065, 0.05], turn: [0, s * 0.6, 0] });
+    }
+    head.build(this.head);
 
-    // Arms hang from the shoulders, sleeves then hands. The right hand holds the umbrella.
-    this.armL = pivot(this.torso, 0.54, SHOULDER, 0);
-    this.armR = pivot(this.torso, -0.54, SHOULDER, 0);
+    // Arms hang from the shoulders: sleeves widening to a cuff, then hands. The right one holds the umbrella.
+    this.armL = pivot(this.torso, 0.27, SHOULDER, 0);
+    this.armR = pivot(this.torso, -0.27, SHOULDER, 0);
     for (const arm of [this.armL, this.armR]) {
-      box(arm, c.coat, 0, -0.24, 0, 0.22, 0.5, 0.24);
-      box(arm, c.skin, 0, -0.55, 0, 0.2, 0.16, 0.2);
+      new Sculpt()
+        .add(lathe([[0.06, -0.4], [0.125, -0.41], [0.135, -0.36], [0.115, -0.2], [0.1, 0], [0.06, 0.07], [0, 0.08]], 14), c.coat)
+        .add(ball(0, 12), c.skin, { at: [0, HAND, 0], size: [0.17, 0.17, 0.17] })
+        .build(arm);
     }
 
     // Umbrella: pivots at the right hand; the canopy spins on the shaft for the idle twirl.
-    this.umbrella = pivot(this.armR, 0, -0.55, 0);
-    box(this.umbrella, c.handle, 0, 0.82, 0, 0.07, 1.64, 0.07);
-    box(this.umbrella, c.handle, 0, -0.04, 0.07, 0.07, 0.07, 0.16); // crook
-    this.canopy = pivot(this.umbrella, 0, 1.62, 0);
-    box(this.canopy, c.canopyRim, 0, 0, 0, 1.56, 0.1, 1.56);
-    box(this.canopy, c.canopy, 0, 0.1, 0, 1.36, 0.12, 1.36);
-    box(this.canopy, c.canopy, 0, 0.22, 0, 0.9, 0.12, 0.9);
-    box(this.canopy, c.canopy, 0, 0.32, 0, 0.42, 0.1, 0.42);
-    box(this.canopy, c.handle, 0, 0.44, 0, 0.07, 0.16, 0.07); // tip
+    this.umbrella = pivot(this.armR, 0, HAND, 0);
+    new Sculpt()
+      .add(lathe([[0.022, -0.2], [0.022, 1.68]], 8), c.handle)
+      .add(new TorusGeometry(0.075, 0.028, 8, 14, Math.PI), c.canopy, { at: [0, -0.2, 0.075], turn: [Math.PI, Math.PI / 2, 0] })
+      .build(this.umbrella);
+    this.canopy = pivot(this.umbrella, 0, 1.25, 0);
+    const canopy = new Sculpt();
+    for (let k = 0; k < 8; k++) {
+      canopy.add(gore(k, 8, 0.94, 0.46), k % 2 ? c.canopyPale : c.canopy);
+      canopy.add(gore(k, 8, 0.94, 0.46, true), c.canopyUnder);
+    }
+    canopy.add(lathe([[0.035, 0.42], [0.02, 0.56], [0, 0.57]], 8), c.handle);
+    canopy.build(this.canopy);
 
     // A soft contact shadow so the character sits on the grass.
     this.shadow = new Mesh(
-      new CircleGeometry(0.46, 20),
+      new CircleGeometry(0.42, 24),
       withBob(new MeshBasicMaterial({ color: lin(palette.ink), transparent: true, opacity: 0.45, depthWrite: false })),
     );
     this.shadow.rotation.x = -Math.PI / 2;
@@ -135,25 +166,24 @@ export class CharacterModel {
     this.legL.rotation.x = -p.legL;
     this.legR.rotation.x = -p.legR;
     // On the rope the feet come in to one line.
-    this.legL.position.x = 0.2 * (1 - 0.65 * p.stance);
-    this.legR.position.x = -0.2 * (1 - 0.65 * p.stance);
-    this.armL.rotation.x = -p.armL;
+    this.legL.position.x = 0.17 * (1 - 0.65 * p.stance);
+    this.legR.position.x = -0.17 * (1 - 0.65 * p.stance);
     this.torso.rotation.x = p.torsoPitch;
-    this.chest.scale.y = 0.72 * p.breathe;
-    this.chest.position.y = 0.36 * p.breathe;
-    this.head.position.y = 0.72 * p.breathe;
+    this.chest.scale.y = p.breathe;
+    this.head.position.y = NECK * p.breathe;
     this.head.rotation.x = p.headPitch;
 
     // As the umbrella tilts out for balance, the right arm swings out sideways with it.
     const out = p.umbrellaTilt / (Math.PI / 2);
     this.armR.rotation.x = -(UMBRELLA_RAISE * (1 - out) + p.armR);
-    this.armR.rotation.z = -1.15 * out;
-    // Keep the shaft upright relative to the world (undo the arm's swing), then tilt it outward.
-    // While walking, lean the shaft in and back a little so the canopy sits over the head.
-    this.umbrella.rotation.x = -this.armR.rotation.x - 0.22 * (1 - out);
-    this.umbrella.rotation.z = p.umbrellaTilt - this.armR.rotation.z - 0.3 * (1 - out);
+    this.armR.rotation.z = -0.72 - 0.58 * out;
+    // The shaft holds its own angle whatever the arm does: resting back over the shoulder, or
+    // straight out to the side on the rope.
+    wanted.setFromEuler(turn.set(-0.34 * (1 - out), 0, p.umbrellaTilt - 0.05 * (1 - out)));
+    this.umbrella.quaternion.copy(this.armR.quaternion).invert().multiply(wanted);
     this.canopy.rotation.y = p.umbrellaSpin;
-    // The left arm goes out the other way when balancing.
-    this.armL.rotation.z = out * 1.1;
+    // The free arm hangs off the flare of the coat, and goes out the other way when balancing.
+    this.armL.rotation.x = -p.armL;
+    this.armL.rotation.z = 0.42 + out * 0.75;
   }
 }

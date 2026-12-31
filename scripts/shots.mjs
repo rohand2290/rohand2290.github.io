@@ -38,6 +38,22 @@ const closeUp = (id, span, up = 1.5) => async (page) => {
   }, [id, span, up]);
 };
 
+/** Close on the character standing on open grass, UI hidden. `yaw` turns them from facing the viewer. */
+const portrait = (span, yaw = 0) => async (page) => {
+  await page.addStyleTag({ content: '#app{visibility:hidden}' });
+  await page.evaluate(([span, yaw]) => {
+    const w = window.__world, pl = window.__player, c = pl.controller;
+    const i = w.islands.get('campus').top;
+    c.pos.x = i.x + 5; c.pos.z = i.z + 0.6; c.facing = Math.PI / 4 + yaw;
+    const r = Math.SQRT1_2, u = 1 / Math.sqrt(6);
+    w.iso.maxScale = 400;
+    w.stopFollowing();
+    const p = c.pos;
+    w.iso.animateTo([(p.x - p.z) * r, (-p.x + 2 * (p.y + 1) - p.z) * u, Math.min(innerWidth, innerHeight) / span], 0);
+    w.focusOn?.(innerHeight / 2, true);
+  }, [span, yaw]);
+};
+
 const SHOTS = {
   overview: {},
   lab: { hash: '#lab' },
@@ -57,6 +73,11 @@ const SHOTS = {
   flash: { act: async (page) => page.evaluate(() => (window.__strike(), new Promise((r) => setTimeout(r, 160)))), settle: 0 },
   clear: { act: async (page) => (await page.locator('#weather-toggle').click(), page.locator('#weather-toggle').click()) },
   panel: { hash: '#lab/roche' },
+  // The character and creatures up close.
+  hero: { act: portrait(5) },
+  heroside: { act: portrait(5, Math.PI / 2) },
+  heroback: { act: portrait(5, Math.PI) },
+  gulls: { act: closeUp('lighthouse', 11, 7.5) },
   resume: { path: 'resume/', static: true },
 };
 
