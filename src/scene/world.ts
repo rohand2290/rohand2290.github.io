@@ -161,7 +161,7 @@ export class World {
     // Mushroom caps: shaded like anything else, and faintly lit from within.
     const glows = glow.build((shape) => litMaterial({ box: shape === 'cube', vertexColors: isForm(shape), glow: 0.12 }));
     const land = terrain.build();
-    const crowns = leaves.build(() => litMaterial({ sway: 'leaves' }));
+    const crowns = leaves.build((shape) => litMaterial({ sway: 'leaves', vertexColors: isForm(shape) }));
     this.scene.add(land, solids.group, lit.group, glows.group, crowns.group);
     // Everything in the scene so far stands still on its island, so its shadows are drawn once.
     bakeLighting(this.renderer, this.scene, land, opts.isPhone);

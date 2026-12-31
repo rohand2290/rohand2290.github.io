@@ -58,6 +58,10 @@ function propFootprint(p: PropSpec): [number, number] | null {
       return [2.4, 2];
     case 'rowboat':
       return [1.9, 1.2];
+    case 'shrubs':
+      return [1.7 * Number(p.scale ?? 1), 1.1 * Number(p.scale ?? 1)];
+    case 'bench':
+      return [1.3, 0.9];
     case 'boulders':
       return [1.6, 1.2];
     default:

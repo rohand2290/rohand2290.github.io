@@ -41,23 +41,66 @@ export function pine(ctx: PropContext, p: Vector3, spec: PropSpec) {
   }
 }
 
-/** A blossom tree: a leaning, forked trunk under a few faceted clouds of flowers. */
+/** A tapering branch along a run of points, `w0` across at the start and `w1` at the end. */
+function limb(batch: VoxelBatch, pts: Vector3[], w0: number, w1: number, color: string) {
+  const up = new Vector3(0, 1, 0);
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1], w = w0 + ((w1 - w0) * i) / (pts.length - 1);
+    const q = new Quaternion().setFromUnitVectors(up, b.clone().sub(a).normalize());
+    batch.of('limb').push(new Matrix4().compose(a.clone().lerp(b, 0.5), q, new Vector3(w, a.distanceTo(b) * 1.04, w)), color);
+  }
+}
+
+/** A blossom tree: a curved, forked trunk under full, billowing heads of flowers, deeper pink below. */
 export function blossomTree(ctx: PropContext, p: Vector3, spec: PropSpec) {
   const s = Number(spec.scale ?? 1);
   const r = rand(p);
-  const fork = at(p, 0.1 * s, 1.5 * s, -0.05 * s);
-  ctx.solid.beam(p, fork, 0.26 * s, wood);
+  const v = (x: number, y: number, z: number) => at(p, x * s, y * s, z * s);
+  const fork = v(0.12, 1.45, -0.05);
+  limb(ctx.solid, [v(0, -0.08, 0), v(-0.1, 0.5, 0.05), v(-0.04, 1.0, 0.03), fork], 0.46 * s, 0.24 * s, wood);
+  for (const a of [0.4, 2.3, 4.4]) limb(ctx.solid, [v(0, 0.16, 0), v(Math.cos(a) * 0.36, -0.06, Math.sin(a) * 0.36)], 0.22 * s, 0.1 * s, wood); // roots
   for (const [x, y, z, w] of [
-    [-0.85, 2.45, 0.3, 1.35], [0.9, 2.55, 0.05, 1.3], [0, 2.95, -0.5, 1.6], [0.25, 2.35, 0.75, 1.1], [-0.3, 3.35, 0.05, 1.2],
-    [0.6, 3.15, -0.1, 1.05], [-0.95, 2.95, -0.35, 0.95], [-0.45, 2.3, 0.85, 0.85], [1.25, 2.95, -0.45, 0.8],
+    [-0.85, 2.4, 0.35, 1.5], [0.95, 2.5, 0.1, 1.45], [0.05, 2.85, -0.45, 1.8], [0.3, 2.3, 0.8, 1.25], [-0.2, 3.3, 0.1, 1.45], [0.85, 3.0, -0.45, 1.05],
   ] as const) {
-    ctx.solid.beam(fork, at(p, x * 0.7 * s, (y - 0.3) * s, z * 0.7 * s), 0.11 * s, wood);
-    turned(ctx.leaves.of('crown'), at(p, x * s, y * s, z * s), new Vector3(w, w * 0.72, w).multiplyScalar(s), new Euler(0, r() * 6, 0), mix(blossom, rp.rose, Math.max(0, (y - 2.4) * 0.6)));
+    limb(ctx.solid, [fork, v(x * 0.4, 1.85, z * 0.4), v(x * 0.8, y - 0.2, z * 0.8)], 0.17 * s, 0.08 * s, wood);
+    turned(ctx.leaves.of('puff'), v(x, y, z), new Vector3(w, w * 0.8, w).multiplyScalar(s * 1.05), new Euler(0, r() * 6, 0), mix(blossom, mix(rp.rose, rp.love, 0.16), Math.min(0.8, Math.max(0, (y - 2.2) * 0.6))));
   }
   // Fallen petals.
   for (let i = 0; i < 16; i++) {
     const a = r() * Math.PI * 2, d = 0.4 + r() * 1.6;
     turned(ctx.solid, at(p, Math.cos(a) * d * s, 0.02, Math.sin(a) * d * s), new Vector3(0.09, 0.02, 0.06), new Euler(0, r() * 3, 0), blossom);
+  }
+}
+
+/** Low rounded shrubs in a loose clump, some in flower. `bloom` names the flower color. */
+export function shrubs(ctx: PropContext, p: Vector3, spec: PropSpec) {
+  const s = Number(spec.scale ?? 1);
+  const r = rand(p, 21);
+  const flower = spec.bloom === 'rose' ? rp.rose : spec.bloom === 'gold' ? rp.gold : rp.iris;
+  for (const [x, z, w] of [[0, 0, 1.05], [0.7, 0.2, 0.75], [-0.62, 0.3, 0.68], [0.2, 0.55, 0.5]] as const) {
+    const k = w * s;
+    turned(ctx.leaves.of('puff'), at(p, x * s, k * 0.26, z * s), new Vector3(k, k * 0.78, k), new Euler(0, r() * 6, 0), mix(mix(palette.grassWet, rp.gold, 0.1), rp.base, 0.12 + r() * 0.14));
+    for (let i = 0; i < 6; i++) {
+      const a = r() * 6.28, u = 0.35 + r() * 0.5;
+      ctx.solid.of('pad').box(p.x + x * s + Math.cos(a) * k * 0.42 * u, p.y + k * (0.26 + 0.37 * Math.sqrt(1 - u * u * 0.8)), p.z + z * s + Math.sin(a) * k * 0.42 * u, 0.075, 0.065, 0.075, flower);
+    }
+  }
+}
+
+/** A slatted park bench facing +z, or turned by `turn`. */
+export function bench(ctx: PropContext, p: Vector3, spec: PropSpec) {
+  const turn = Number(spec.turn ?? 0);
+  const q = new Quaternion().setFromEuler(new Euler(0, turn, 0));
+  const put = (x: number, y: number, z: number, sx: number, sy: number, sz: number, c: string, tilt = 0) => {
+    const o = new Vector3(x, 0, z).applyQuaternion(q);
+    turned(ctx.solid, at(p, o.x, y, o.z), new Vector3(sx, sy, sz), new Euler(tilt, turn, 0, 'YXZ'), c);
+  };
+  for (const k of [-1, 0, 1]) put(0, 0.4, k * 0.14, 1.25, 0.05, 0.115, wood);
+  for (const k of [0, 1]) put(0, 0.58 + k * 0.17, -0.25 - k * 0.035, 1.25, 0.12, 0.045, wood, -0.2);
+  for (const s of [-1, 1]) {
+    put(s * 0.5, 0.19, 0.12, 0.07, 0.38, 0.07, woodDark);
+    put(s * 0.5, 0.4, -0.24, 0.07, 0.8, 0.07, woodDark, -0.12);
+    put(s * 0.5, 0.36, -0.03, 0.06, 0.05, 0.42, woodDark);
   }
 }
 

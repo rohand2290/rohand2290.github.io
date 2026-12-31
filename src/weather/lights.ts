@@ -224,7 +224,7 @@ void main() {
     this.rippleMesh.renderOrder = 3;
     this.group.add(this.rippleMesh);
 
-    this.smokeMesh = new InstancedMesh(shapeGeometry('blob'), litMaterial(), Math.max(1, this.smokeSources.length * SMOKE_PER_SOURCE));
+    this.smokeMesh = new InstancedMesh(shapeGeometry('puff'), litMaterial({ vertexColors: true }), Math.max(1, this.smokeSources.length * SMOKE_PER_SOURCE));
     this.smokeMesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.smokeMesh.count = 0;
     this.smokeMesh.frustumCulled = false;

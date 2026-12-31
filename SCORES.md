@@ -8,7 +8,7 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 | 2 | Clouds and sky | 5.5 | 7.1 | 1 | 0 | open |
 | 3 | Light, shadow, color separation | 6.0 | 6.6 | 1 | 0 | open |
 | 4 | Water, waterfalls, puddles, rain | 5.2 | 6.7 | 1 | 0 | open |
-| 5 | Island composition, props, focal points | 6.3 | 6.3 | 0 | 0 | open |
+| 5 | Island composition, props, focal points | 6.3 | 7.3 | 1 | 0 | open |
 | 6 | Player, creatures, motion | 4.5 | 7.3 | 1 | 0 | open |
 | 7 | Interface and phones | 6.2 | 6.9 | 1 | 0 | open |
 
@@ -89,3 +89,13 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 - `node scripts/banner.mjs` renders `public/islands.webp`. Run it again after the last round so it matches the final islands.
 - Before set `shots/r5`, accepted set `shots/r6` (all views).
 - Next round: area 5 (6.3) is now the lowest. Start with the Campus hall, per the whole-site check.
+
+### Round 7: area 5, island composition, props, focal points. Accepted.
+
+- Change: Campus hall rebuilt with sloped tile roofs, round arches, pale trim, a round apse and tower spires. Blossom tree with a curved trunk and full round heads. Arcade cabinets with cut-out side panels, leaning screens, decks and lit signs. Lab helix as two bead strands joined by rungs, a stone path past the Lab's props, and puffy chimney smoke. Shrubs and a bench on Campus, the Lab and the Arcade. The Arcade pond's basin now lines up with its stream.
+- Critic: new 7.3, old 6.2, "clearly". The Grove's and Lighthouse's own props did not change this round.
+- Flaws: (1) Arcade: the marquee frames bare grass with the cabinets off to one side, the bench and shrub look dropped in, the sign, reeds and pond crowd the front corner of the floor, and no path links the bridges to it. (2) Grove: no dominant focal point, about seven large mushrooms of similar shape and value, small ones in stiff rows, plain grass in the front third. (3) Lab: the terminal is a plain black box stranded at the back, the factory and helix compete, and the path stops short of the helix and both front bridges.
+- Next idea for this area: one route per island, from each bridge to a hero object on a raised mound or terrace, with other props grouped along it. Start with the Grove: one giant mushroom on a mound and the rest clearly smaller. Then center the cabinets under the marquee and rebuild the terminal. Raised ground needs walking heights in `navGrid.ts`, or a mound that blocks walking.
+- JS is now 249.9 KB gzipped (was 239.4), limit 300.
+- Before set `shots/r6`, accepted set `shots/r7` (all views).
+- Next round: area 3 (6.6) is now the lowest. The whole-site check follows it, after round 8.

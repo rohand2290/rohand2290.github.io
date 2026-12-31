@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, TorusGeometry, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, ConeGeometry, ExtrudeGeometry, Shape as Outline, SphereGeometry, TorusGeometry, Vector2, Vector3 } from 'three';
 import { mix, propColors, rosePine as rp } from '../palette';
 import { ball, lathe, Sculpt } from './sculpt';
 
@@ -8,7 +8,7 @@ import { ball, lathe, Sculpt } from './sculpt';
  * instance color, so most are placed with white or a pale tint.
  */
 
-export type Form = 'cap' | 'bell' | 'stem' | 'pad' | 'drum' | 'ring' | 'tower' | 'spire' | 'rock0' | 'rock1' | 'rock2';
+export type Form = 'prism' | 'pyramid' | 'conic' | 'limb' | 'puff' | 'cabinet' | 'cap' | 'bell' | 'stem' | 'pad' | 'drum' | 'ring' | 'tower' | 'spire' | 'rock0' | 'rock1' | 'rock2';
 
 type Profile = [number, number][];
 
@@ -146,8 +146,59 @@ function rockForm(seed: number): BufferGeometry {
   return g;
 }
 
+/** An outline in (z, y) pushed out along x, one unit wide. */
+function extruded(points: Profile): BufferGeometry {
+  const g = new ExtrudeGeometry(new Outline(points.map(([z, y]) => new Vector2(z, y - 0.5))), { depth: 1, bevelEnabled: false });
+  return g.translate(0, 0, -0.5).rotateY(-Math.PI / 2);
+}
+
+/**
+ * The side of an upright arcade cabinet as [depth, height]: a kick panel set back under a control
+ * deck that juts out, a screen leaning away, and a hood over it.
+ */
+export const CABINET: Profile = [[-0.5, 0], [0.26, 0], [0.26, 0.33], [0.46, 0.39], [0.5, 0.415], [0.5, 0.46], [0.47, 0.475], [0.2, 0.52], [0.08, 0.82], [0.32, 0.86], [0.36, 0.875], [0.36, 0.965], [0.32, 1], [-0.38, 1], [-0.5, 0.92]];
+
+/** A billowing head of leaves or blossom: many round lobes grown out of one ball, darker in the creases and below. */
+function puffForm(): BufferGeometry {
+  const lobes: { c: Vector3; r: number }[] = [];
+  for (let i = 0; i < 17; i++) {
+    const y = 1 - (2 * (i + 0.5)) / 17, a = i * 2.39996, w = Math.sqrt(1 - y * y), k = Math.abs(Math.sin(i * 7.7));
+    lobes.push({ c: new Vector3(Math.cos(a) * w, y * 0.9, Math.sin(a) * w).multiplyScalar(0.27 + 0.04 * k), r: 0.17 + 0.06 * k });
+  }
+  const g = new SphereGeometry(0.5, 44, 30);
+  const p = g.getAttribute('position'), v = new Vector3(), col: number[] = [];
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).normalize();
+    let far = 0.34;
+    for (const { c, r } of lobes) {
+      const b = v.dot(c), q = r * r - c.lengthSq() + b * b;
+      if (q > 0) far = Math.max(far, b + Math.sqrt(q));
+    }
+    p.setXYZ(i, v.x * far, v.y * far, v.z * far);
+    const t = (0.74 + 0.3 * smooth(-0.7, 0.7, v.y)) * (0.84 + 0.2 * smooth(0.35, 0.47, far));
+    col.push(t, t, t);
+  }
+  g.computeVertexNormals();
+  g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
+  g.deleteAttribute('uv');
+  return g;
+}
+
 export function makeForm(form: Form): BufferGeometry {
   switch (form) {
+    // A gable roof with its ridge along x, and a four-sided spire.
+    case 'prism': return new Sculpt().add(extruded([[-0.5, 0], [0.5, 0], [0, 1]]), '#ffffff').geometry();
+    case 'pyramid': {
+      const g = new ConeGeometry(Math.SQRT1_2, 1, 4, 1, false, Math.PI / 4).toNonIndexed();
+      g.computeVertexNormals();
+      return new Sculpt().add(g, '#ffffff').geometry();
+    }
+    // A round roof, a little swept at the eaves.
+    case 'conic': return new Sculpt().add(lathe([[0, -0.5], [0.47, -0.5], [0.5, -0.47], [0.36, -0.2], [0.17, 0.2], [0, 0.5]], 32), '#ffffff').geometry();
+    // A length of branch, thinner at the far end.
+    case 'limb': return new Sculpt().add(lathe([[0.5, -0.5], [0.4, 0], [0.34, 0.5], [0.2, 0.58], [0, 0.62]], 14), '#ffffff').geometry();
+    case 'puff': return puffForm();
+    case 'cabinet': return new Sculpt().add(extruded(CABINET), '#ffffff').geometry();
     case 'cap': return capForm(CAP);
     case 'bell': return capForm(BELL);
     case 'stem': return stemForm();

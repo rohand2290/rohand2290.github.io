@@ -5,7 +5,7 @@ import { ISO_RIGHT } from '../camera';
 import { boulder, type VoxelBatch } from '../voxels';
 import { BELL, CAP, TOWER, towerWidth } from '../forms';
 import type { LightRig } from '../../weather/lights';
-import { blossomTree, boulders, cottage, crates, lampPost, lookout, marquee, path, pine, plaza, rowboat, stringLights, vending } from './scenery';
+import { bench, blossomTree, boulders, cottage, crates, lampPost, lookout, marquee, path, pine, plaza, rowboat, shrubs, stringLights, vending } from './scenery';
 import { pond, stream } from './water';
 import { GRAPH_NODES, groveShroom } from '../../world/navGrid';
 
@@ -44,93 +44,130 @@ function brickBuilding(ctx: PropContext, p: Vector3) {
   const X = (x: number) => p.x + x;
   const Z = (z: number) => p.z + z;
 
-  /** An arched opening on a +z face: a tall rectangle with a narrower block on top. */
-  const archZ = (x: number, y: number, z: number, w: number, h: number, c: string, batch = solid) => {
-    batch.standing(x, y, z, w, h - w * 0.3, 0.03, c);
-    batch.standing(x, y + h - w * 0.3, z, w * 0.6, w * 0.3, 0.03, c);
-  };
-  /** The same on a +x face. */
-  const archX = (x: number, y: number, z: number, w: number, h: number, c: string, batch = solid) => {
-    batch.standing(x, y, z, 0.03, h - w * 0.3, w, c);
-    batch.standing(x, y + h - w * 0.3, z, 0.03, w * 0.3, w * 0.6, c);
+  const pale = mix(stoneBase, brick, 0.22), tile = mix(roof, rosePine.love, 0.1), eave = mix(roof, rosePine.overlay, 0.42);
+  const lit = palette.warmLight;
+
+  /**
+   * A round-headed opening `w` wide and `h` tall on a wall facing `yaw` (0 is +z, a quarter turn is
+   * +x), its foot at (x, y, z) relative to p. `frame` adds a pale surround.
+   */
+  const arch = (x: number, y: number, z: number, w: number, h: number, c: string, { yaw = 0, batch = solid, frame = 0, deep = 0.03 } = {}) => {
+    const face = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw);
+    const round = face.clone().multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2));
+    const put = (b: VoxelBatch, W: number, H: number, d: number, color: string) => {
+      b.push(new Matrix4().compose(new Vector3(X(x), y0 + y + (H - W / 2) / 2, Z(z)), face, new Vector3(W, H - W / 2, d)), color);
+      b.of('drum').push(new Matrix4().compose(new Vector3(X(x), y0 + y + H - W / 2, Z(z)), round, new Vector3(W, d, W)), color);
+    };
+    if (frame) put(solid, w + frame * 2, h + frame, deep, pale);
+    put(batch, w, h, deep + (frame ? 0.03 : 0), c);
   };
   /** A box between x0..x1 and z0..z1, from y to y + h (relative to p). */
   const block = (x0: number, x1: number, z0: number, z1: number, y: number, h: number, c: string) =>
     solid.standing(X((x0 + x1) / 2), y0 + y, Z((z0 + z1) / 2), x1 - x0, h, z1 - z0, c);
-  /** A hipped roof of shrinking slabs over x0..x1, z0..z1. */
-  const hipRoof = (x0: number, x1: number, z0: number, z1: number, y: number, steps: number, stepH: number) => {
-    for (let k = 0; k < steps; k++) {
-      const inset = k * (Math.min(x1 - x0, z1 - z0) / (2 * steps + 1)) - (k === 0 ? 0.08 : 0);
-      block(x0 + inset, x1 - inset, z0 + inset, z1 - inset, y + k * stepH, stepH, roof);
-    }
+  /** A tiled hipped roof over x0..x1, z0..z1 on a dark eave: a gable with a half pyramid at each end. */
+  const hipRoof = (x0: number, x1: number, z0: number, z1: number, y: number, rise: number) => {
+    const o = 0.1;
+    block(x0 - o, x1 + o, z0 - o, z1 + o, y, 0.06, eave);
+    const w = x1 - x0 + 2 * o, d = z1 - z0 + 2 * o, cx = X((x0 + x1) / 2), cz = Z((z0 + z1) / 2), at = y0 + y + 0.06;
+    const s = Math.min(w, d), long = Math.abs(w - d);
+    for (const k of [-1, 1]) solid.of('pyramid').standing(cx + (w > d ? (k * long) / 2 : 0), at, cz + (w > d ? 0 : (k * long) / 2), s, rise, s, tile);
+    const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), w > d ? 0 : Math.PI / 2);
+    solid.of('prism').push(new Matrix4().compose(new Vector3(cx, at + rise / 2, cz), turn, new Vector3(long, rise, s)), tile);
+    if (w > d) solid.box(cx, at + rise, cz, long + 0.08, 0.05, 0.07, eave);
+    else solid.box(cx, at + rise, cz, 0.07, 0.05, long + 0.08, eave);
   };
 
-  // Pale arcaded base under everything, with dark slot openings along both visible faces.
+  // Pale arcaded base under everything, with round-headed openings along the front.
   const bx0 = -2.9, bx1 = 2.2, bz0 = -1.25, bz1 = 0.65, baseH = 0.55;
+  block(bx0 - 0.05, bx1, bz0, bz1 + 0.05, 0, 0.07, mix(stoneBase, dark, 0.3)); // plinth
   block(bx0, bx1, bz0, bz1, 0, baseH, stoneBase);
-  for (let x = bx0 + 0.2; x < bx1 - 0.1; x += 0.24) {
-    if (Math.abs(x) < 1.2) continue; // the towers and loggia stand here
-    archZ(X(x), y0 + 0.1, Z(bz1 + 0.015), 0.11, 0.34, dark);
+  for (let x = bx0 + 0.24; x < bx1 - 0.1; x += 0.3) {
+    if (Math.abs(x) < 1.25) continue; // the towers and loggia stand here
+    arch(x, 0.09, bz1 + 0.01, 0.17, 0.36, dark);
   }
   solid.standing(X((bx0 + bx1) / 2), y0 + baseH, Z(bz1 - 0.02), bx1 - bx0 + 0.06, 0.06, 0.1, stoneBase);
 
-  // Wings on the base, set back to leave a terrace. Two rows of arched windows, the upper ones lit.
+  // Wings on the base, set back to leave a terrace, each with a row of tall lit windows.
   const wz0 = -1.15, wz1 = 0.35, wingH = 1.15, wy = baseH;
-  for (const [x0, x1] of [[-2.9, -1.15], [1.15, 2.2]] as const) {
+  for (const [x0, x1, n] of [[-2.9, -1.15, 4], [1.15, 2.2, 2]] as const) {
     block(x0, x1, wz0, wz1, wy, wingH, brick);
-    block(x0 - 0.04, x1 + 0.04, wz0 - 0.04, wz1 + 0.04, wy + wingH, 0.08, brick); // cornice
-    hipRoof(x0, x1, wz0, wz1, wy + wingH + 0.08, 3, 0.16);
-    for (let x = x0 + 0.3; x < x1 - 0.15; x += 0.4) {
-      archZ(X(x), y0 + wy + 0.55, Z(wz1 + 0.015), 0.2, 0.42, palette.warmLight, emissive);
-      archZ(X(x), y0 + wy + 0.12, Z(wz1 + 0.015), 0.14, 0.22, dark);
+    block(x0 - 0.03, x1 + 0.03, wz0 - 0.03, wz1 + 0.03, wy + 0.24, 0.05, pale); // string course
+    block(x0 - 0.04, x1 + 0.04, wz0 - 0.04, wz1 + 0.04, wy + wingH - 0.07, 0.07, pale); // cornice
+    hipRoof(x0, x1, wz0, wz1, wy + wingH, 0.6);
+    for (let i = 0; i < n; i++) {
+      const x = x0 + ((i + 0.5) * (x1 - x0 - 0.1)) / n + 0.02;
+      arch(x, wy + 0.36, wz1 + 0.01, 0.2, 0.56, lit, { batch: emissive, frame: 0.045 });
+      solid.standing(X(x), y0 + wy + 0.36, Z(wz1 + 0.05), 0.022, 0.54, 0.02, dark);
     }
   }
-
-  // Rounded apse on the right end: stacked octagons with a stepped roof and lit windows.
-  const ax = 2.2, az = -0.4;
-  octagon(solid, X(ax), y0, Z(az), 1.5, baseH, stoneBase);
-  octagon(solid, X(ax), y0 + baseH, Z(az), 1.32, wingH, brick);
-  for (const [k, w] of [[0, 1.42], [1, 1.1], [2, 0.75], [3, 0.4]] as const) {
-    octagon(solid, X(ax), y0 + baseH + wingH + k * 0.16, Z(az), w, 0.16, roof);
+  // The far gable end of the left wing is out of sight; the back row of chimneys breaks the ridge.
+  for (const x of [-2.3, -1.6]) {
+    block(x - 0.09, x + 0.09, -0.85, -0.67, wy + wingH + 0.3, 0.55, brick);
+    block(x - 0.12, x + 0.12, -0.88, -0.64, wy + wingH + 0.85, 0.06, pale);
   }
-  archX(X(ax + 0.67), y0 + wy + 0.55, Z(az), 0.2, 0.42, palette.warmLight, emissive);
-  archX(X(ax + 0.76), y0 + 0.1, Z(az), 0.11, 0.34, dark);
+
+  // Rounded apse closing the right end, with windows round its curve under a conical roof.
+  const ax = 2.2, az = -0.4;
+  const drum = solid.of('drum');
+  drum.standing(X(ax), y0, Z(az), 1.6, 0.07, 1.6, mix(stoneBase, dark, 0.3));
+  drum.standing(X(ax), y0, Z(az), 1.52, baseH, 1.52, stoneBase);
+  drum.standing(X(ax), y0 + baseH, Z(az), 1.58, 0.06, 1.58, stoneBase);
+  drum.standing(X(ax), y0 + baseH, Z(az), 1.34, wingH, 1.34, brick);
+  drum.standing(X(ax), y0 + wy + 0.24, Z(az), 1.4, 0.05, 1.4, pale);
+  drum.standing(X(ax), y0 + wy + wingH - 0.07, Z(az), 1.42, 0.07, 1.42, pale);
+  drum.standing(X(ax), y0 + wy + wingH, Z(az), 1.56, 0.06, 1.56, eave);
+  solid.of('conic').standing(X(ax), y0 + wy + wingH + 0.06, Z(az), 1.54, 0.72, 1.54, tile);
+  solid.of('pad').box(X(ax), y0 + wy + wingH + 0.8, Z(az), 0.12, 0.12, 0.12, eave);
+  for (const yaw of [0.5, 1.2, 1.9]) {
+    const s = Math.sin(yaw), c = Math.cos(yaw);
+    arch(ax + 0.67 * s, wy + 0.36, az + 0.67 * c, 0.2, 0.56, lit, { yaw, batch: emissive, frame: 0.045 });
+    arch(ax + 0.76 * s, 0.09, az + 0.76 * c, 0.17, 0.36, dark, { yaw });
+  }
 
   // Main hall rising behind the towers.
-  block(-1.15, 1.15, -1.2, 0.2, 0, 2.15, brick);
-  hipRoof(-1.15, 1.15, -1.2, 0.2, 2.15, 4, 0.16);
+  block(-1.15, 1.15, -1.2, 0.2, 0, 2.2, brick);
+  block(-1.19, 1.19, -1.24, 0.24, 2.13, 0.07, pale);
+  hipRoof(-1.15, 1.15, -1.2, 0.2, 2.2, 0.66);
 
-  // Entrance loggia between the towers: ground arcade on pale columns, an upper loggia, a gable.
+  // Entrance between the towers: three arches on the ground, a loggia above, a gable over both.
   const lx0 = -0.55, lx1 = 0.55, lz0 = -0.3, lz1 = 1.0;
-  block(lx0, lx1, lz0, lz1 - 0.12, 0, 0.95, dark); // shadowed porch behind the arches
-  for (const cx of [-0.5, -0.17, 0.17, 0.5]) block(cx - 0.05, cx + 0.05, lz1 - 0.14, lz1, 0, 0.72, stoneBase);
-  block(lx0, lx1, lz1 - 0.14, lz1, 0.72, 0.23, brick); // arch heads
-  block(lx0, lx1, lz0, lz1, 0.95, 1.0, brick);
-  for (const cx of [-0.33, 0, 0.33]) archZ(X(cx), y0 + 1.08, Z(lz1 + 0.015), 0.22, 0.62, dark);
-  block(lx0 - 0.03, lx1 + 0.03, lz0, lz1 + 0.03, 1.95, 0.06, brick);
-  const gableSlices = 6;
-  for (let k = 0; k < gableSlices; k++) {
-    const half = (lx1 - lx0) / 2 + 0.04;
-    const w = half * (1 - k / gableSlices) * 2;
-    block(-w / 2, w / 2, lz0, lz1 + 0.04, 2.01 + k * 0.08, 0.08, k === 0 ? brick : roof);
+  block(lx0, lx1, lz0, lz1, 0, 2.0, brick);
+  block(lx0, lx1, lz1 - 0.02, lz1 + 0.02, 0.12, 0.78, stoneBase);
+  for (const cx of [-0.36, 0, 0.36]) {
+    arch(cx, 0.18, lz1 + 0.025, 0.25, 0.6, cx ? dark : lit, { batch: cx ? solid : emissive });
+    arch(cx, 1.1, lz1 + 0.01, 0.23, 0.66, dark, { frame: 0.05 });
   }
+  for (const cx of [-0.18, 0.18]) drum.standing(X(cx), y0 + 0.16, Z(lz1 + 0.05), 0.07, 0.5, 0.07, stoneBase);
+  block(lx0 - 0.02, lx1 + 0.02, lz1 - 0.05, lz1 + 0.05, 0.92, 0.07, pale);
+  block(lx0 - 0.04, lx1 + 0.04, lz0, lz1 + 0.06, 1.95, 0.07, pale);
+  const gableTurn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);
+  const gable = (z0: number, z1: number, w: number, h: number, y: number, c: string) =>
+    solid.of('prism').push(new Matrix4().compose(new Vector3(X(0), y0 + y + h / 2, Z((z0 + z1) / 2)), gableTurn, new Vector3(z1 - z0, h, w)), c);
+  gable(lz0, lz1 + 0.04, 1.14, 0.5, 2.02, brick);
+  for (const s of [-1, 1]) solid.plank(new Vector3(X(s * 0.66), y0 + 2.0, Z(0.36)), new Vector3(X(0), y0 + 2.58, Z(0.36)), 1.5, 0.07, tile);
+  solid.of('drum').push(new Matrix4().compose(new Vector3(X(0), y0 + 2.2, Z(lz1 + 0.05)), new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2), new Vector3(0.22, 0.04, 0.22)), pale);
+  emissive.of('drum').push(new Matrix4().compose(new Vector3(X(0), y0 + 2.2, Z(lz1 + 0.075)), new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2), new Vector3(0.14, 0.03, 0.14)), lit);
   // Steps down from the arcade.
   for (let k = 0; k < 3; k++) block(-0.7 + k * 0.03, 0.7 - k * 0.03, lz1, lz1 + 0.45 - k * 0.15, 0, 0.06 + k * 0.06, stoneBase);
 
-  // Bell towers: banded shafts with arched belfry openings and pyramid roofs.
+  // Bell towers: banded shafts, paired belfry arches, and tiled spires.
   const towerH = 3.3, tw = 0.62;
   for (const tx of [-0.86, 0.86]) {
-    const tz = 0.62;
-    block(tx - tw / 2, tx + tw / 2, tz - tw / 2, tz + tw / 2, 0, towerH, brick);
-    for (const by of [0.95, 1.95, 2.55]) block(tx - tw / 2 - 0.03, tx + tw / 2 + 0.03, tz - tw / 2 - 0.03, tz + tw / 2 + 0.03, by, 0.05, brick);
-    for (const ox of [-0.13, 0.13]) archZ(X(tx + ox), y0 + 2.68, Z(tz + tw / 2 + 0.015), 0.16, 0.46, dark);
-    for (const oz of [-0.13, 0.13]) archX(X(tx + tw / 2 + 0.015), y0 + 2.68, Z(tz + oz), 0.16, 0.46, dark);
-    archZ(X(tx), y0 + 1.25, Z(tz + tw / 2 + 0.015), 0.12, 0.3, palette.warmLight, emissive);
-    block(tx - tw / 2 - 0.06, tx + tw / 2 + 0.06, tz - tw / 2 - 0.06, tz + tw / 2 + 0.06, towerH, 0.07, brick);
-    for (const [k, w] of [[0, 0.8], [1, 0.6], [2, 0.42], [3, 0.24]] as const) {
-      solid.standing(X(tx), y0 + towerH + 0.07 + k * 0.13, Z(tz), w, 0.13, w, roof);
+    const tz = 0.62, h = tw / 2;
+    block(tx - h - 0.04, tx + h + 0.04, tz - h - 0.04, tz + h + 0.04, 0, baseH, stoneBase);
+    block(tx - h, tx + h, tz - h, tz + h, 0, towerH, brick);
+    for (const by of [0.95, 1.95, 2.52]) block(tx - h - 0.03, tx + h + 0.03, tz - h - 0.03, tz + h + 0.03, by, 0.055, pale);
+    for (const o of [-0.135, 0.135]) {
+      arch(tx + o, 2.66, tz + h + 0.01, 0.17, 0.5, dark, { frame: 0.035 });
+      arch(tx + h + 0.01, 2.66, tz + o, 0.17, 0.5, dark, { yaw: Math.PI / 2, frame: 0.035 });
     }
-    solid.beam(new Vector3(X(tx), y0 + towerH + 0.59, Z(tz)), new Vector3(X(tx), y0 + towerH + 0.8, Z(tz)), 0.05, roof);
+    arch(tx, 1.24, tz + h + 0.01, 0.15, 0.46, lit, { batch: emissive, frame: 0.035 });
+    arch(tx + h + 0.01, 1.24, tz, 0.15, 0.46, dark, { yaw: Math.PI / 2, frame: 0.035 });
+    block(tx - h - 0.05, tx + h + 0.05, tz - h - 0.05, tz + h + 0.05, towerH - 0.05, 0.08, pale);
+    block(tx - h - 0.1, tx + h + 0.1, tz - h - 0.1, tz + h + 0.1, towerH + 0.03, 0.06, eave);
+    solid.of('pyramid').standing(X(tx), y0 + towerH + 0.09, Z(tz), 0.8, 0.62, 0.8, tile);
+    solid.beam(new Vector3(X(tx), y0 + towerH + 0.6, Z(tz)), new Vector3(X(tx), y0 + towerH + 0.95, Z(tz)), 0.035, eave);
+    solid.of('pad').box(X(tx), y0 + towerH + 0.74, Z(tz), 0.1, 0.1, 0.1, roof);
   }
 
   // Light spilling from the lit upper windows of each wing, the porch and the apse.
@@ -240,19 +277,25 @@ function labBuilding(ctx: PropContext, p: Vector3) {
 
 function helix(ctx: PropContext, p: Vector3) {
   const { solid, emissive, lights } = ctx;
-  const levels = 11;
-  for (let i = 0; i < levels; i++) {
-    const a = i * 0.62;
-    const y = p.y + 0.5 + i * 0.4;
-    for (const [strand, phase] of [[0, 0], [1, Math.PI]] as const) {
-      const pos = new Vector3(p.x, y, p.z)
-        .addScaledVector(ISO_RIGHT, Math.sin(a + phase) * 0.62)
-        .addScaledVector(TOWARD, Math.cos(a + phase) * 0.62);
-      if (strand === 0) solid.box(pos.x, pos.y, pos.z, 0.3, 0.3, 0.3, propColors.helixBlue);
-      else emissive.box(pos.x, pos.y, pos.z, 0.3, 0.3, 0.3, palette.warmLight);
-    }
+  // Two strands of beads winding round each other, joined by rungs: one strand is lit.
+  const beads = 22, R = 0.66;
+  const point = (i: number, phase: number) => {
+    const a = i * 0.31;
+    return new Vector3(p.x, p.y + 0.55 + i * 0.2, p.z)
+      .addScaledVector(ISO_RIGHT, Math.sin(a + phase) * R)
+      .addScaledVector(TOWARD, Math.cos(a + phase) * R);
+  };
+  for (let i = 0; i < beads; i++) {
+    const a = point(i, 0), b = point(i, Math.PI);
+    solid.of('pad').box(a.x, a.y, a.z, 0.27, 0.27, 0.27, propColors.helixBlue);
+    emissive.of('pad').box(b.x, b.y, b.z, 0.25, 0.25, 0.25, palette.warmLight);
+    if (i % 2) continue;
+    const mid = a.clone().lerp(b, 0.5);
+    solid.beam(a, mid, 0.075, propColors.helixBlue);
+    solid.beam(mid, b, 0.075, mix(palette.warmLight, propColors.cabinet, 0.3));
   }
-  solid.standing(p.x, p.y, p.z, 0.9, 0.25, 0.9, propColors.roof);
+  solid.of('drum').standing(p.x, p.y, p.z, 1.15, 0.14, 1.15, propColors.roof);
+  solid.of('drum').standing(p.x, p.y + 0.14, p.z, 0.85, 0.14, 0.85, propColors.labTrim);
   lights.addLamp(ctx.islandId, new Vector3(p.x, p.y + 1.3, p.z), 4, palette.warmLight, 1.6);
   lights.addHalo(ctx.islandId, new Vector3(p.x, p.y + 2.4, p.z), 5, palette.warmLight, 0.08);
 }
@@ -456,9 +499,8 @@ function mushroom(ctx: PropContext, p: Vector3, spec: PropSpec) {
 }
 
 /**
- * A classic upright cabinet: a recessed base, a control deck that juts out with a joystick and
- * buttons, a screen sunk between the side panels and a hood above it. Side panels carry a pale
- * trim strip on their front edges. The footprint stays w × d (the nav grid relies on it).
+ * A classic upright cabinet: cut-out side panels edged in gold, a deck that juts out with a stick
+ * and buttons, a screen leaning back between the panels, and a lit marquee in the hood. The footprint stays w × d (the nav grid relies on it).
  */
 function arcadeCabinet(ctx: PropContext, p: Vector3, spec: PropSpec) {
   const { solid, emissive, lights } = ctx;
@@ -467,56 +509,56 @@ function arcadeCabinet(ctx: PropContext, p: Vector3, spec: PropSpec) {
   const d = h > 3 ? 1.4 : 1.15;
   const color = spec.screen === 'crt' ? palette.crtScreen : palette.warmLight;
   const { cabinetSide, cabinetFront, cabinetTrim, cabinetBezel, cabinetButton, cabinetStick } = propColors;
+  const y0 = p.y, zf = p.z + d / 2;
+  const shell = solid.of('cabinet');
+  /** The cabinet's outline `t` wide around x, grown by `k` of its size but still standing on the ground. */
+  const slice = (x: number, t: number, k: number, c: string) => shell.standing(x, y0, p.z, t, h * (1 + k), d * (1 + k * 2.4), c);
 
-  const zb = p.z - d / 2; // back plane
-  const zf = p.z + d / 2; // front plane (the +z face the camera sees)
-  const t = 0.12; // side panel thickness
-  const trim = 0.05;
-  const y0 = p.y;
-  const yDeck = y0 + h * 0.4; // bottom of the control deck
-  const yDeckTop = y0 + h * 0.52; // top of the control deck
-  const yHood = y0 + h * 0.86; // bottom of the hood
-
-  /** A box spanning z from back plane to `front`, between y `a` and `b`. */
-  const slab = (x: number, sx: number, a: number, b: number, front: number, c: string) =>
-    solid.box(x, (a + b) / 2, (zb + front) / 2, sx, b - a, front - zb, c);
-  /** Both side panels for one band, with trim on their front edges. */
-  const sides = (a: number, b: number, front: number) => {
-    for (const s of [-1, 1]) {
-      const x = p.x + s * (w / 2 - t / 2);
-      slab(x, t, a, b, front, cabinetSide);
-      solid.box(x, (a + b) / 2, front + trim / 2, t, b - a, trim, cabinetTrim);
-    }
-  };
-
-  // Base: set back under the deck, darker kick panel in front.
-  const baseFront = zf - d * 0.2;
-  sides(y0, yDeck, baseFront);
-  slab(p.x, w - 2 * t, y0, yDeck, baseFront - 0.04, cabinetFront);
-
-  // Control deck: full depth, sticking out past the base.
-  sides(yDeck, yDeckTop, zf - trim);
-  slab(p.x, w - 2 * t, yDeck, yDeckTop, zf - trim, cabinetSide);
-  const cz = zf - d * 0.22;
-  solid.beam(new Vector3(p.x - w * 0.22, yDeckTop, cz), new Vector3(p.x - w * 0.22, yDeckTop + 0.16, cz), 0.04, cabinetStick);
-  solid.box(p.x - w * 0.22, yDeckTop + 0.17, cz, 0.09, 0.09, 0.09, cabinetStick);
-  for (const [bx, bz] of [[0.08, 0.03], [0.18, -0.02], [0.28, 0.03]] as const) {
-    solid.standing(p.x + w * bx, yDeckTop, cz + bz, 0.08, 0.03, 0.08, cabinetButton);
+  // Two cut-out side panels with a gold strip let into their edges, and the body set in between.
+  const t = 0.13;
+  for (const s of [-1, 1]) {
+    const x = p.x + s * (w / 2 - t / 2);
+    slice(x, t, 0, cabinetSide);
+    slice(x, t * 0.42, 0.012, cabinetTrim);
   }
+  slice(p.x, w - 2 * t, -0.035, mix(cabinetSide, cabinetBezel, 0.35));
+  // Kick panel and coin door.
+  const at = (z: number, y: number) => new Vector3(p.x, y0 + y * h, p.z + z * d);
+  solid.box(p.x, y0 + h * 0.17, p.z + 0.245 * d, w - 2 * t - 0.06, h * 0.27, 0.04, cabinetFront);
+  solid.box(p.x, y0 + h * 0.17, p.z + 0.27 * d, w * 0.3, h * 0.15, 0.03, cabinetBezel);
+  for (const s of [-1, 1]) emissive.box(p.x + s * w * 0.06, y0 + h * 0.2, p.z + 0.29 * d, 0.04, 0.07, 0.02, rosePine.love);
 
-  // Screen band: side panels reach forward, the screen sits deep between them.
-  const screenFace = zf - d * 0.24;
-  sides(yDeckTop, yHood, zf - d * 0.1);
-  slab(p.x, w - 2 * t, yDeckTop, yHood, screenFace, cabinetFront);
-  const sy = (yDeckTop + yHood) / 2;
-  const sh = yHood - yDeckTop;
-  solid.box(p.x, sy, screenFace + 0.015, w - 2 * t - 0.08, sh * 0.9, 0.03, cabinetBezel);
-  const idx = emissive.box(p.x, sy, screenFace + 0.04, w * 0.6, sh * 0.74, 0.03, color);
+  /** A panel lying on the sloped face between two points of the outline, facing out. */
+  const sloped = (a: Vector3, b: Vector3, wide: number, long: number, out: number, thick: number) => {
+    const up = b.clone().sub(a).normalize();
+    const n = new Vector3(1, 0, 0).cross(up);
+    const m = new Matrix4().makeBasis(new Vector3(wide, 0, 0), up.clone().multiplyScalar(a.distanceTo(b) * long), n.clone().multiplyScalar(thick));
+    return m.setPosition(a.clone().lerp(b, 0.5).addScaledVector(n, out));
+  };
+  // The screen leans back between the panels.
+  const s0 = at(0.2, 0.5), s1 = at(0.08, 0.81);
+  solid.push(sloped(s0, s1, w - 2 * t, 1, 0, 0.05), cabinetBezel);
+  const idx = emissive.push(sloped(s0, s1, w - 2 * t - 0.2, 0.78, 0.035, 0.03), color);
   lights.addScreen(idx, color);
-
-  // Hood over the screen.
-  sides(yHood, y0 + h, zf - d * 0.14);
-  slab(p.x, w - 2 * t, yHood, y0 + h, zf - d * 0.14, cabinetSide);
+  // Control deck: a stick with a ball top, and buttons.
+  const deck = (x: number, u: number) => at(0.46, 0.462).lerp(at(0.22, 0.503), u).setX(p.x + x * w);
+  solid.push(sloped(at(0.46, 0.462), at(0.22, 0.503), w - 2 * t, 1, 0, 0.05), mix(cabinetFront, cabinetSide, 0.4));
+  const stick = deck(-0.2, 0.5);
+  solid.beam(stick, stick.clone().add(new Vector3(0, 0.2, 0.02)), 0.035, cabinetStick);
+  solid.of('pad').box(stick.x, stick.y + 0.22, stick.z + 0.02, 0.12, 0.12, 0.12, cabinetButton);
+  for (const [bx, u, c] of [[0.06, 0.4, cabinetButton], [0.17, 0.62, cabinetTrim], [0.28, 0.5, rosePine.foam]] as const) {
+    const b = deck(bx, u);
+    solid.of('drum').box(b.x, b.y + 0.035, b.z, 0.095, 0.05, 0.095, c);
+  }
+  // Lit marquee in the hood.
+  solid.box(p.x, y0 + h * 0.92, p.z + 0.345 * d, w - 2 * t, h * 0.09, 0.05, cabinetBezel);
+  emissive.box(p.x, y0 + h * 0.92, p.z + 0.375 * d, w - 2 * t - 0.1, h * 0.062, 0.03, mix(color, rosePine.love, 0.35));
+  // Side art on the panel the camera sees: a sun over two stripes.
+  const xs = p.x + w / 2 + 0.006;
+  const onSide = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2);
+  solid.of('drum').push(new Matrix4().compose(new Vector3(xs, y0 + h * 0.66, p.z - d * 0.16), onSide, new Vector3(d * 0.4, 0.012, d * 0.4)), mix(rosePine.gold, cabinetSide, 0.3));
+  for (const [y, c] of [[0.4, rosePine.love], [0.345, rosePine.gold]] as const) solid.box(xs, y0 + h * y, p.z - d * 0.12, 0.012, h * 0.035, d * 0.74, mix(c, cabinetSide, 0.35));
+  const sy = y0 + h * 0.655;
 
   lights.addLamp(ctx.islandId, new Vector3(p.x, sy - 0.2, zf + 0.55), h > 3 ? 4.6 : 3.8, color, 1.9);
   lights.addHalo(ctx.islandId, new Vector3(p.x, sy, zf + 0.5), 4.5, color, 0.07);
@@ -636,6 +678,8 @@ const builders: Record<string, PropBuilder> = {
   lookout,
   rowboat,
   boulders,
+  bench,
+  shrubs,
   puddle: pond,
   stream,
   helix,

@@ -9,6 +9,9 @@
       "footprint": 12,
       "label": [6.6, -2.9, 4.4],
       "props": [
+        { "type": "shrubs", "at": [-2.6, -2.6], "bloom": "rose" },
+        { "type": "shrubs", "at": [0.4, -3.6], "scale": 0.85, "bloom": "iris" },
+        { "type": "bench", "at": [1.6, -1.6], "turn": 0.35 },
         {
           "type": "brick-building",
           "at": [-1, 2]
@@ -70,6 +73,10 @@
       "label": [3.4, -2.9, 7.2],
       "phoneLabel": [8.6, -2.9, 2],
       "props": [
+        { "type": "path", "at": [0, 0], "points": [[0.5, 4.6], [0.6, 2.2], [0.7, 0.2], [1.5, -1.9]] },
+        { "type": "path", "at": [0, 0], "points": [[0.4, -1.0], [-1.6, -2.3], [-3.6, -2.5]] },
+        { "type": "shrubs", "at": [-0.9, -4.6], "bloom": "gold" },
+        { "type": "bench", "at": [4.2, -0.6], "turn": -0.5 },
         {
           "type": "lab-building",
           "at": [-2, 1],
@@ -210,6 +217,9 @@
       "footprint": 12,
       "label": [4.2, -2.9, 6.6],
       "props": [
+        { "type": "shrubs", "at": [4.4, -3.9], "bloom": "rose" },
+        { "type": "shrubs", "at": [-2.6, -4.6], "scale": 0.9, "bloom": "iris" },
+        { "type": "bench", "at": [4.6, -1.4], "turn": -0.4 },
         {
           "type": "arcade-cabinet",
           "at": [-1.5, 1],
@@ -264,7 +274,7 @@
         },
         {
           "type": "puddle",
-          "at": [4.3, 3.0],
+          "at": [4.75, 3.7],
           "r": 0.8
         },
         {
