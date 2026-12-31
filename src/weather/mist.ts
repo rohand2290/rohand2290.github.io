@@ -26,13 +26,13 @@ const bank = (peak: number) => (v: number) => -0.9 + (peak + 0.9) * Math.pow(Mat
 const sea = (rise: number) => (v: number) => -0.9 + rise * Math.pow(v, 1.4);
 
 const BACK: LayerSpec[] = [
-  { top: 2, h: 240, dur: 260, opacity: 0.9, tones: ['#123c48', '#1b4450', '#2a4f5b'], bias: bank(-0.2), seed: 11 },
-  { top: 30, h: 200, dur: 180, opacity: 0.8, tones: ['#1d4551', '#2b505c', '#42616a'], bias: bank(-0.24), seed: 23 },
-  { h: 340, dur: 120, opacity: 1, tones: ['#173f4c', '#234a56', '#31545f', '#4a6771'], bias: sea(1.3), seed: 37 },
+  { top: 2, h: 240, dur: 260, opacity: 0.9, tones: ['#201e2f', '#27243b', '#322e47'], bias: bank(-0.2), seed: 11 },
+  { top: 30, h: 200, dur: 180, opacity: 0.8, tones: ['#28253d', '#353049', '#453f5b'], bias: bank(-0.24), seed: 23 },
+  { h: 340, dur: 120, opacity: 1, tones: ['#242138', '#2e2a45', '#3b3654', '#4e4869'], bias: sea(1.3), seed: 37 },
 ];
 
 const FRONT: LayerSpec[] = [
-  { h: 220, dur: 80, opacity: 0.16, tones: ['#586e75', '#839496'], bias: sea(0.95), seed: 53 },
+  { h: 220, dur: 80, opacity: 0.16, tones: ['#6e6a86', '#908caa'], bias: sea(0.95), seed: 53 },
 ];
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);

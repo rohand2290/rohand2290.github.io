@@ -68,7 +68,7 @@ function escapeHtml(s: string): string {
 function chip(name: string): string {
   const icon = ICONS[name.toLowerCase()];
   const svg = icon
-    ? `<svg class="stack-logo" viewBox="0 0 24 24" aria-hidden="true" fill="#${icon.hex}"><path d="${icon.path}"/></svg>`
+    ? `<svg class="stack-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="${icon.path}"/></svg>`
     : '';
   return `<li class="stack-chip">${svg}<span>${escapeHtml(name)}</span></li>`;
 }

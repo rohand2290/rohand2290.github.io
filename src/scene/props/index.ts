@@ -1,5 +1,5 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
-import { solarized, palette, propColors } from '../../palette';
+import { rosePine, palette, propColors } from '../../palette';
 import type { PropSpec } from '../../content/types';
 import { ISO_RIGHT } from '../camera';
 import type { VoxelBatch } from '../voxels';
@@ -377,8 +377,8 @@ function shroom(ctx: PropContext, x: number, y: number, z: number, h: number, ca
   }
 
   if (opts.glow !== false) {
-    lights.addGlow(ctx.islandId, f.point(0, yc - 0.1, 0), capW * 2.4 + 1, propColors.shroomGlow, 0.22, { overlay: true });
-    lights.addGlow(ctx.islandId, new Vector3(x, y, z), capW * 2.2, propColors.shroomGlow, 0.3, { ground: y, halo: 0 });
+    lights.addGlow(ctx.islandId, f.point(0, yc - 0.1, 0), capW * 2.4 + 1, propColors.shroomGlow, 0.1, { overlay: true });
+    lights.addGlow(ctx.islandId, new Vector3(x, y, z), capW * 2.2, propColors.shroomGlow, 0.13, { ground: y, halo: 0 });
   }
 }
 
@@ -470,7 +470,7 @@ function graphSculpture(ctx: PropContext, p: Vector3) {
     const idx = emissive.box(n.pos.x + Math.cos(a) * r, p.y + 0.6 + rand() * (h + 1.4), n.pos.z + Math.sin(a) * r, d, d, d, propColors.spore);
     lights.addTwinkle(idx, propColors.spore, k * 3.7);
   }
-  lights.addGlow(ctx.islandId, new Vector3(p.x - 1, p.y, p.z), 15, propColors.shroomGlow, 0.3, { ground: p.y, halo: 0 });
+  lights.addGlow(ctx.islandId, new Vector3(p.x - 1, p.y, p.z), 15, propColors.shroomGlow, 0.08, { ground: p.y, halo: 0 });
 }
 
 /** A standalone glowing mushroom (Grove decoration). */
@@ -596,7 +596,7 @@ function lighthouse(ctx: PropContext, p: Vector3) {
   // Door at the foot and a lit window partway up, both on the lit (+z) face.
   const w0 = width(0.05);
   solid.standing(p.x, p.y + plinth, p.z + w0 / 2 + 0.01, 0.36, 0.68, 0.04, frame);
-  solid.standing(p.x, p.y + plinth, p.z + w0 / 2 + 0.03, 0.26, 0.58, 0.04, solarized.base);
+  solid.standing(p.x, p.y + plinth, p.z + w0 / 2 + 0.03, 0.26, 0.58, 0.04, rosePine.base);
   const winY = p.y + plinth + 5.5 * stripeH;
   const wWin = width(0.55);
   solid.box(p.x, winY, p.z + wWin / 2 + 0.01, 0.3, 0.44, 0.04, frame);

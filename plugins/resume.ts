@@ -84,24 +84,25 @@ export function buildResumeHtml(root: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(site.fullName)} · Resume</title>
 <meta name="description" content="${esc(site.fullName)}: ${esc(site.tagline)}. Plain, printable resume.">
-<meta name="theme-color" content="#f3ead8">
+<meta name="theme-color" content="#191724">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <style>
-  :root { --paper:#f3ead8; --ink:#26221f; --muted:#5a4f46; --frame:#5a3f36; --plate:#2f2a26; --accent:#e4c88f; }
+  :root { --paper:#191724; --ink:#e0def4; --muted:#908caa; --frame:#9ccfd8; --plate:#26233a; --line:#524f67; --accent:#f6c177; color-scheme: dark; }
   * { box-sizing: border-box; }
   html { background: var(--paper); color: var(--ink); }
   body { margin: 0 auto; max-width: 46rem; padding: 2.5rem 1rem 4rem;
     font: 15px/1.55 "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
   a { color: var(--frame); text-underline-offset: 2px; }
-  a:focus-visible { outline: 3px solid var(--plate); outline-offset: 2px; }
-  header { border-bottom: 3px solid var(--ink); padding-bottom: 1rem; margin-bottom: 1.5rem; }
+  a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  header { border-bottom: 2px solid var(--line); padding-bottom: 1rem; margin-bottom: 1.5rem; }
   h1 { font-size: 2rem; line-height: 1.1; margin: 0 0 .25rem; letter-spacing: -0.01em; }
   .tagline { margin: 0; color: var(--muted); }
   .actions { margin-top: .9rem; display: flex; flex-wrap: wrap; gap: .5rem; }
-  .actions a { display: inline-block; padding: .4rem .8rem; border: 2px solid var(--ink); color: var(--ink);
-    text-decoration: none; background: #fff8ea; }
-  .actions a.primary { background: var(--accent); }
+  .actions a { display: inline-block; padding: .4rem .8rem; border: 2px solid var(--line); color: var(--ink);
+    text-decoration: none; background: var(--plate); }
+  .actions a.primary { background: var(--accent); border-color: var(--accent); color: var(--paper); }
   h2 { font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; margin: 2rem 0 .75rem;
-    padding-bottom: .3rem; border-bottom: 1px solid var(--muted); }
+    padding-bottom: .3rem; border-bottom: 1px solid var(--line); color: var(--accent); }
   article { margin-bottom: 1.4rem; break-inside: avoid; }
   h3 { font-size: 1.05rem; margin: 0; }
   h4 { font-size: .9rem; margin: .9rem 0 .2rem; }
@@ -111,10 +112,10 @@ export function buildResumeHtml(root: string): string {
   ul { padding-left: 1.2rem; }
   .links { font-size: .85rem; }
   .ph { color: var(--muted); }
-  .notice { display: none; background: var(--plate); color: var(--paper); padding: .75rem 1rem; margin-bottom: 1.5rem; }
+  .notice { display: none; background: var(--plate); color: var(--ink); padding: .75rem 1rem; margin-bottom: 1.5rem; }
   #no-webgl:target { display: block; }
   @media print {
-    html { background: #fff; }
+    :root { --paper:#fff; --ink:#191724; --muted:#524f67; --frame:#26233a; --accent:#191724; --line:#908caa; color-scheme: light; }
     body { padding: 0; max-width: none; font-size: 11pt; }
     .actions, .notice { display: none !important; }
     a { color: inherit; }

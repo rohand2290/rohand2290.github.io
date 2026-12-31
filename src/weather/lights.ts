@@ -18,7 +18,7 @@ import {
   SpriteMaterial,
   Vector3,
 } from 'three';
-import { solarized, palette, propColors } from '../palette';
+import { rosePine, palette, propColors } from '../palette';
 import { ISO_RIGHT } from '../scene/camera';
 import { islandBobAt, shadedCube, solidMaterial, withBob, withFlash } from '../scene/voxels';
 
@@ -197,7 +197,7 @@ export class LightRig {
     geo.rotateZ(Math.PI / 2); // apex at the lamp, opening along +X
     const mesh = new Mesh(
       geo,
-      withBob(new MeshBasicMaterial({ color: solarized.gold, transparent: true, opacity: 0.2, depthWrite: false, side: DoubleSide }), 'beam'),
+      withBob(new MeshBasicMaterial({ color: rosePine.gold, transparent: true, opacity: 0.2, depthWrite: false, side: DoubleSide }), 'beam'),
     );
     mesh.renderOrder = 4;
     const pivot = new Group();

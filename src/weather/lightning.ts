@@ -1,3 +1,4 @@
+import { rosePine } from '../palette';
 import type { ScreenRect } from '../scene/camera';
 
 /** Overlay opacity over time (ms): two quick beats, then a 300ms fade. */
@@ -122,8 +123,8 @@ export class Lightning {
     this.bolt.setAttribute('viewBox', `0 0 ${w} ${h}`);
     const d = points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
     this.bolt.innerHTML = d
-      ? `<polyline points="${d}" fill="none" stroke="#839496" stroke-width="9" stroke-linejoin="miter" stroke-linecap="square"/>
-         <polyline points="${d}" fill="none" stroke="#fdf6e3" stroke-width="4" stroke-linejoin="miter" stroke-linecap="square"/>`
+      ? `<polyline points="${d}" fill="none" stroke="${rosePine.iris}" stroke-width="9" stroke-linejoin="miter" stroke-linecap="square"/>
+         <polyline points="${d}" fill="none" stroke="${rosePine.text}" stroke-width="4" stroke-linejoin="miter" stroke-linecap="square"/>`
       : '';
   }
 }

@@ -116,7 +116,7 @@ export class World {
     this.scene.add(terrain.build(), solidMesh, emissiveMesh, glowMesh, this.lights.group);
 
     // Lamps, windows and screens bloom fully; the mushroom caps (shaded, paler) glow more softly.
-    this.fx = new PostFx(this.renderer, { bloom: [[emissiveMesh, 1], [glowMesh, 0.24]], isPhone: opts.isPhone });
+    this.fx = new PostFx(this.renderer, { bloom: [[emissiveMesh, 1], [glowMesh, 0.1]], isPhone: opts.isPhone });
     this.fx.enabled = new URLSearchParams(location.search).get('fx') !== 'off';
 
     // Ambient creatures: gulls circling each lighthouse lamp (about 5.9 above the island top),

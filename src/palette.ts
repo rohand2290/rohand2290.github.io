@@ -1,102 +1,109 @@
-/**
- * Solarized Dark — https://ethanschoonover.com/solarized/
- * Keys keep the original role names (base/surface/overlay … love/gold/rose/pine/foam/iris)
- * so the rest of the app maps by role. Surface and the highlight steps are interpolated
- * between Solarized's base tones, since Solarized has no exact equivalents.
- */
-export const solarized = {
-  base: '#002b36' /* base03 */, surface: '#022d38', overlay: '#073642' /* base02 */,
-  muted: '#586e75' /* base01 */, subtle: '#839496' /* base0 */, text: '#fdf6e3' /* base3 */,
-  love: '#dc322f' /* red */, gold: '#b58900' /* yellow */, rose: '#eee8d5' /* base2 */,
-  pine: '#268bd2' /* blue */, foam: '#2aa198' /* cyan */, iris: '#6c71c4' /* violet */, green: '#859900' /* green */,
-  highlightLow: '#053340', highlightMed: '#224953', highlightHigh: '#3d5c65',
+/** Rosé Pine (main): https://rosepinetheme.com/palette */
+export const rosePine = {
+  base: '#191724', surface: '#1f1d2e', overlay: '#26233a',
+  muted: '#6e6a86', subtle: '#908caa', text: '#e0def4',
+  love: '#eb6f92', gold: '#f6c177', rose: '#ebbcba',
+  pine: '#31748f', foam: '#9ccfd8', iris: '#c4a7e7',
+  highlightLow: '#21202e', highlightMed: '#403d52', highlightHigh: '#524f67',
 } as const;
 
-const rp = solarized;
+const rp = rosePine;
+
+/** Blends two hex colors; every in-between color in the world is made this way, so it stays on palette. */
+export function mix(a: string, b: string, t: number): string {
+  const n = (h: string) => parseInt(h.slice(1), 16);
+  const ch = (s: number) => {
+    const x = (n(a) >> s) & 255, y = (n(b) >> s) & 255;
+    return Math.round(x + (y - x) * t);
+  };
+  return `#${((1 << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).slice(1)}`;
+}
+
+// The world's value plan, dark to light: sky, rock, grass, props, water highlights, lamps.
+const rock = mix(rp.highlightHigh, rp.muted, 0.45);
+const grass = mix(mix(rp.pine, rp.muted, 0.38), rp.overlay, 0.14);
 
 export const palette = {
-  skyStorm: rp.highlightMed, cloudNear: rp.highlightHigh, cloudFar: rp.overlay,
-  rain: rp.subtle, flash: rp.text,
-  // Solarized green taken down in value and saturation, so the grass sits under the glows.
-  grassWet: '#56680f', grassSpeck: rp.pine,
-  dirtLit: rp.overlay, dirtShadow: rp.surface,
-  bark: rp.base, ropePlank: rp.rose, brick: rp.love,
+  skyStorm: rp.overlay, cloudNear: rp.highlightMed, cloudFar: rp.surface,
+  rain: mix(rp.subtle, rp.foam, 0.4), flash: mix(rp.text, rp.foam, 0.25),
+  grassWet: grass, grassSpeck: mix(rp.pine, rp.foam, 0.28),
+  dirtLit: rock, dirtShadow: rp.highlightMed,
+  bark: rp.overlay, ropePlank: mix(rp.rose, rp.subtle, 0.35), brick: rp.love,
   puddle: rp.pine, warmLight: rp.gold, crtScreen: rp.foam,
   // interface
-  paper: rp.rose, ink: rp.base, plate: rp.overlay,
+  paper: rp.text, ink: rp.base, plate: rp.overlay,
   noteFrame: rp.highlightMed, buttonPrimary: rp.gold,
 };
 
-/** Prop colors that sit between palette tokens. */
+const brick = mix(rp.love, rp.highlightHigh, 0.4);
+const slate = mix(rp.highlightHigh, rp.iris, 0.12);
+const plaster = mix(rp.text, rp.rose, 0.3);
+const violet = mix(rp.iris, rp.muted, 0.5);
+
+/** Prop colors that sit between palette tokens. Love and rose stay small; gold means "lit". */
 export const propColors = {
-  roof: rp.highlightMed,
-  // Royce Hall on Campus: red brick, yellow tile roofs, a pale arcaded base, dark openings.
-  roycWall: rp.love,
-  roycRoof: rp.gold,
-  roycBase: rp.text,
+  roof: slate,
+  // Royce Hall on Campus: dusky rose brick, slate-violet roofs, a pale arcaded base, dark openings.
+  roycWall: brick,
+  roycRoof: mix(rp.gold, rp.highlightHigh, 0.5),
+  roycBase: plaster,
   roycShadow: rp.overlay,
-  // The Lab factory: violet walls, red smokestacks with pale collars, dark roofs and doors.
-  labWall: rp.iris,
-  labRoof: rp.highlightMed,
-  labTrim: rp.text,
-  labStack: rp.love,
+  // The Lab factory: soft violet walls, rose smokestacks with pale collars, slate roofs.
+  labWall: violet,
+  labRoof: slate,
+  labTrim: plaster,
+  labStack: brick,
   labDoor: rp.subtle,
   cabinet: rp.highlightMed,
-  // Bare trees, sign posts and graph-node pedestals.
-  trunk: rp.iris,
-  // Arcade cabinet (violet upright with yellow edge trim, so it stands off the grass).
-  cabinetSide: rp.iris,
-  cabinetFront: rp.rose,
+  // Bare trees and sign posts.
+  trunk: mix(rp.muted, rp.rose, 0.15),
+  // Arcade cabinets: violet uprights with rose fronts and gold edge trim.
+  cabinetSide: violet,
+  cabinetFront: mix(rp.rose, rp.muted, 0.25),
   cabinetTrim: rp.gold,
   cabinetBezel: rp.base,
   cabinetButton: rp.love,
   cabinetStick: rp.base,
-  lighthouseWhite: rp.text,
-  lighthouseBand: rp.love,
-  lighthouseRoof: rp.love,
+  lighthouseWhite: plaster,
+  lighthouseBand: brick,
+  lighthouseRoof: brick,
   lighthouseFrame: rp.highlightMed,
   lighthouseStone: rp.muted,
-  lighthouseRock: rp.highlightHigh,
-  helixBlue: rp.pine,
-  // Rope bridges: cream boards and posts, pale rope rails and lashings.
-  bridgePost: rp.rose,
+  lighthouseRock: rock,
+  helixBlue: mix(rp.pine, rp.foam, 0.35),
+  // Rope bridges: weathered rose boards and posts, pale rope rails and lashings.
+  bridgePost: mix(rp.rose, rp.muted, 0.35),
   bridgeRope: rp.subtle,
-  // Seagulls round the lighthouse.
   gullBody: rp.text,
   gullTip: rp.base,
   gullBeak: rp.gold,
-  // Puddle fish: a yellow clownfish with pale bands.
   fishBody: rp.gold,
   fishStripe: rp.text,
   fishEye: rp.base,
-  // The ginger cat on the Royce Hall steps.
-  catFur: rp.gold,
-  catCream: rp.rose,
+  catFur: mix(rp.gold, rp.love, 0.12),
+  catCream: mix(rp.rose, rp.text, 0.4),
   catEye: rp.base,
   catNose: rp.love,
-  // The Grove's glowing mushrooms: blue caps stepping lighter toward the crown, blue stems on paler feet,
-  // cream spots, and cyan mycelium threads on the ground. The in-between blues are interpolated
-  // from Solarized blue toward base3.
-  shroomBrim: rp.pine,
-  shroomCap: '#4aa3df',
-  shroomCrown: '#8cc8ee',
-  shroomGill: '#6fc4d9',
-  shroomStem: '#5aa9dc',
-  shroomFoot: '#7dbbe4',
+  // The Grove's glowing mushrooms: iris caps stepping toward rose-white crowns, foam gills and threads.
+  shroomBrim: mix(rp.iris, rp.muted, 0.42),
+  shroomCap: mix(rp.iris, rp.muted, 0.15),
+  shroomCrown: mix(rp.iris, rp.text, 0.45),
+  shroomGill: rp.foam,
+  shroomStem: mix(rp.subtle, rp.text, 0.35),
+  shroomFoot: mix(rp.subtle, rp.text, 0.55),
   shroomSpot: rp.text,
-  shroomGlow: '#3a9be0',
+  shroomGlow: rp.iris,
   mycelium: rp.foam,
-  spore: '#a6dcf2',
-  forestTrunk: rp.base,
-  // Waterfalls: Solarized blue water with cyan-pale streaks and cream foam.
+  spore: mix(rp.foam, rp.text, 0.4),
+  forestTrunk: mix(rp.overlay, rp.pine, 0.12),
   waterDeep: rp.pine,
-  waterLight: '#5fb3d9',
-  waterFoam: rp.rose,
-  tuft: '#3f4e06',
+  waterLight: mix(rp.pine, rp.foam, 0.55),
+  waterFoam: mix(rp.foam, rp.text, 0.6),
+  tuft: mix(grass, rp.base, 0.3),
   smoke: rp.subtle,
   chimney: rp.highlightHigh,
   stone: rp.muted,
 };
 
-/** Right-face multiplier: dirtShadow / dirtLit (surface / overlay), so every voxel shades exactly like the island cliffs. */
-export const SHADOW_FACTOR = (0x02 + 0x2d + 0x38) / (0x07 + 0x36 + 0x42);
+/** Right-face multiplier, so every voxel shades exactly like the island cliffs. */
+export const SHADOW_FACTOR = 0.66;
