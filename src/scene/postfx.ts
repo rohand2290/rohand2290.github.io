@@ -82,12 +82,12 @@ ${NOISE_GLSL}
 vec2 ripples(vec2 p) {
   vec2 n = vec2(0.0);
   for (int k = 0; k < 2; k++) {
-    vec2 q = p * (k == 0 ? 2.1 : 3.3) + float(k) * 5.7;
+    vec2 q = p * (k == 0 ? 1.5 : 2.6) + float(k) * 5.7;
     vec2 cell = floor(q);
     for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
       vec2 c = cell + vec2(float(i), float(j));
       float r = hash21(c + float(k) * 13.0);
-      if (r > 0.45) continue; // calm water between drops
+      if (r > 0.34) continue; // calm water between drops
       float t = uTime * (0.7 + 0.6 * r) + r * 29.0;
       float life = fract(t);
       vec2 at = c + vec2(hash21(c + floor(t)), hash21(c + floor(t) + 3.3));
@@ -125,7 +125,7 @@ void main() {
       float gap = q.z - texture2D(tDepth, q.xy).r;
       if (gap > 0.0001 && gap < 0.0036) {
         // Dark things barely show in water this shallow; lamps, windows and glowing caps do.
-        vec3 hit = min(texture2D(tScene, q.xy).rgb, vec3(mix(1.2, 3.0, water)));
+        vec3 hit = min(texture2D(tScene, q.xy).rgb, vec3(mix(1.2, 1.7, water)));
         hit = mix(hit, max(hit, mirror * 0.85), water);
         mirror = mix(hit, mirror, smoothstep(0.55, 1.0, t / REACH));
         break;
@@ -137,7 +137,7 @@ void main() {
   // Wet grass only adds light; water replaces what is under it.
   vec3 c = mix(s.rgb + max(mirror - uHaze - vec3(0.03, 0.075, 0.1), 0.0) * k * 1.4, mix(s.rgb, mirror, k * 0.8), water);
   // The rings themselves catch the sky.
-  c += (vec3(0.30, 0.38, 0.46) + uFlashColor * uFlash) * max(dot(rip, vec2(-0.6, -0.5)), 0.0) * 0.4;
+  c += (vec3(0.30, 0.38, 0.46) + uFlashColor * uFlash) * max(dot(rip, vec2(-0.6, -0.5)), 0.0) * 0.3;
   gl_FragColor = vec4(c, 1.0);
 }`;
 

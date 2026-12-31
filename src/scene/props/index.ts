@@ -6,6 +6,7 @@ import { boulder, type VoxelBatch } from '../voxels';
 import { BELL, CAP, TOWER, towerWidth } from '../forms';
 import type { LightRig } from '../../weather/lights';
 import { blossomTree, boulders, cottage, crates, lampPost, lookout, marquee, path, pine, plaza, rowboat, stringLights, vending } from './scenery';
+import { pond, stream } from './water';
 import { GRAPH_NODES, groveShroom } from '../../world/navGrid';
 
 export interface PropContext {
@@ -235,10 +236,6 @@ function labBuilding(ctx: PropContext, p: Vector3) {
   lights.addLamp(ctx.islandId, new Vector3(hx1 + 0.75, y0 + 0.85, p.z + 0.55), 4.6, palette.warmLight, 2.2);
   lights.addLamp(ctx.islandId, new Vector3(tcx + 0.25, y0 + 0.7, porchZ + 0.15), 3, palette.warmLight, 1.6);
   lights.addHalo(ctx.islandId, new Vector3(hx1 + 0.6, y0 + 0.8, p.z + 0.5), 5, palette.warmLight, 0.07);
-}
-
-function puddle(ctx: PropContext, p: Vector3, spec: PropSpec) {
-  ctx.lights.addPuddle(p, Number(spec.r ?? 1));
 }
 
 function helix(ctx: PropContext, p: Vector3) {
@@ -639,7 +636,8 @@ const builders: Record<string, PropBuilder> = {
   lookout,
   rowboat,
   boulders,
-  puddle,
+  puddle: pond,
+  stream,
   helix,
   'graph-sculpture': graphSculpture,
   mushroom,

@@ -73,6 +73,9 @@ const SHOTS = {
   flash: { act: async (page) => page.evaluate(() => (window.__strike(), new Promise((r) => setTimeout(r, 160)))), settle: 0 },
   clear: { act: async (page) => (await page.locator('#weather-toggle').click(), page.locator('#weather-toggle').click()) },
   panel: { hash: '#lab/roche' },
+  // Water up close: Campus's pond and fall, and the whole drop of the Grove's.
+  pondclose: { act: closeUp('campus', 11, -0.5) },
+  fallclose: { act: closeUp('grove', 17, -6) },
   // Mushrooms, lighthouse and rocks up close.
   shroomclose: { act: closeUp('grove', 11, 1.5) },
   towerclose: { act: closeUp('lighthouse', 10, 4) },

@@ -36,6 +36,8 @@ import { mix, palette, rosePine as rp } from '../palette';
 export const MAX_ISLANDS = 6;
 /** Puddles across the whole world. */
 export const MAX_PUDDLES = 12;
+/** Straight pieces of stream across the whole world. */
+export const MAX_STREAMS = 32;
 /** Lamps per island. */
 export const LAMPS = 6;
 
@@ -66,7 +68,7 @@ export const world = {
   uRim: { value: new Color() },
   uShadow: { value: null as Texture | null },
   uShadowMat: { value: new Matrix4() },
-  /** r: surface height, g: tight contact shade, b: wide contact shade. */
+  /** r: surface height, g: tight contact shade, b: wide contact shade, a: distance inside water. */
   uGroundMap: { value: null as Texture | null },
   uGroundRect: { value: new Vector4() },
   /** Lamps: xyz + reach, and linear color. */
@@ -83,6 +85,9 @@ export const world = {
   uRain: { value: 1 },
   /** Puddles: center x, center z, radius. */
   uPuddles: { value: vec4s(MAX_PUDDLES) },
+  /** Streams: each piece's ends (x, z, x, z), then its half-width and distance from the source. */
+  uStreams: { value: vec4s(MAX_STREAMS) },
+  uStreamInfo: { value: Array.from({ length: MAX_STREAMS }, () => new Vector2()) },
 };
 
 /** Sets the key, fill and haze colors for the weather. */
@@ -330,16 +335,33 @@ flat varying int vIsland;
 uniform float uGlow;
 #ifdef TERRAIN
 varying float vFade;
-uniform vec4 uPuddles[${MAX_PUDDLES}];
-/** 1 inside a puddle, 0 outside, with an uneven shoreline. */
-float puddleAt(vec2 p) {
-  float m = 0.0;
-  float edge = (vnoise(p * 1.1) - 0.5) * 0.4;
-  for (int i = 0; i < ${MAX_PUDDLES}; i++) {
-    if (uPuddles[i].z <= 0.0) continue;
-    m = max(m, 1.0 - length((p - uPuddles[i].xy) * vec2(0.85, 1.1)) / uPuddles[i].z + edge);
+uniform vec4 uStreams[${MAX_STREAMS}];
+uniform vec2 uStreamInfo[${MAX_STREAMS}];
+/** World units inside the water's edge (negative on land), from the baked shoreline map. */
+float shore(vec2 p) { return texture2D(uGroundMap, (p - uGroundRect.xy) * uGroundRect.z).a; }
+/** Moving water: how strongly a stream runs here, and its broken white threads. */
+vec2 current(vec2 p) {
+  float best = 0.12;
+  vec2 at = vec2(0.0);
+  float on = 0.0;
+  for (int i = 0; i < ${MAX_STREAMS}; i++) {
+    float w = uStreamInfo[i].x;
+    if (w <= 0.0) break;
+    vec2 a = uStreams[i].xy, ab = uStreams[i].zw - a, ap = p - a;
+    float len = length(ab);
+    float k = clamp(dot(ap, ab) / (len * len), 0.0, 1.0);
+    float d = length(ap - ab * k) - w;
+    if (d < best) {
+      best = d;
+      at = vec2((ap.x * ab.y - ap.y * ab.x) / len, uStreamInfo[i].y + k * len);
+      on = 1.0;
+    }
   }
-  return m;
+  if (on < 0.5) return vec2(0.0);
+  float wander = vnoise(at.yx * vec2(0.9, 2.0)) - 0.5;
+  float a = vnoise(vec2((at.x + wander * 0.25) * 8.0, at.y * 1.3 - uTime * 1.5));
+  float b = vnoise(vec2(at.x * 15.0 + 9.0, at.y * 2.6 - uTime * 2.3));
+  return vec2(smoothstep(0.12, -0.12, best), smoothstep(0.6, 0.78, a * 0.62 + b * 0.38));
 }
 #endif
 #ifdef BOX
@@ -390,14 +412,40 @@ void main() {
   // Grass: soft drifts of lighter growth. Rock: faint level strata.
   albedo = mix(albedo * (0.84 + 0.3 * vnoise(vec2(vPos.y * 3.2 + broad, 4.0))), albedo * mix(vec3(0.9, 0.96, 1.02), vec3(1.14, 1.1, 0.98), vnoise(vPos.xz * 0.32 + 5.0)), lawn);
   albedo *= 1.0 + (vnoise(vPos.xz * vec2(9.0, 9.0)) - 0.5) * 0.12 * lawn;
-  float pd = lawn > 0.5 && abs(h) < 0.12 ? puddleAt(vPos.xz) : 0.0;
-  float puddle = smoothstep(0.0, 0.16, pd);
-  // A dark, soaked bank around the water, then the water itself.
-  albedo *= 1.0 - 0.4 * smoothstep(-0.28, 0.02, pd) * (1.0 - puddle);
-  albedo = mix(albedo, vec3(0.02, 0.075, 0.1), puddle * 0.9);
-  m = normalize(mix(m, vec3(0.0, 1.0, 0.0), puddle));
-  gloss = mix(gloss, 160.0, puddle);
-  reflective = max(reflective, puddle * 0.86);
+  albedo *= 0.604; // soaked ground is darker than its dry color
+  float pd = -2.0;
+  vec2 run = vec2(0.0);
+  float puddle = 0.0;
+  if (lawn > 0.5 && abs(h) < 0.2) {
+    pd = shore(vPos.xz);
+    if (pd > -0.7) {
+      vec2 e = vec2(0.12, 0.0);
+      vec2 inward = vec2(shore(vPos.xz + e.xy) - shore(vPos.xz - e.xy), shore(vPos.xz + e.yx) - shore(vPos.xz - e.yx)) / 0.24;
+      pd += (vnoise(vPos.xz * 1.7) - 0.5) * 0.2 + (vnoise(vPos.xz * 6.0) - 0.5) * 0.07;
+      puddle = smoothstep(-0.01, 0.035, pd);
+      // The bank: turf breaks into bare wet earth that dips toward the water, so one side faces
+      // the light and the other turns from it.
+      float bank = smoothstep(-0.3, -0.12, pd) * (1.0 - puddle);
+      float grit = vnoise(vPos.xz * 14.0);
+      albedo = mix(albedo, vec3(0.075, 0.058, 0.084) * (0.7 + 0.7 * grit), bank * 0.85);
+      albedo *= 1.0 - 0.5 * smoothstep(-0.12, 0.0, pd) * (1.0 - puddle);
+      n = normalize(n + vec3(inward.x, 0.0, inward.y) * bank * 0.75);
+      // Shallows show the bed; the middle is deep. The bank nearest the light throws shade on the water.
+      float depth = smoothstep(0.02, 0.5, pd);
+      float shaded = smoothstep(0.2, 0.0, pd) * clamp(dot(inward, -normalize(uKeyDir.xz)) * 0.9 + 0.35, 0.0, 1.0);
+      vec3 water = mix(vec3(0.06, 0.2, 0.215) * (0.75 + 0.5 * grit), vec3(0.008, 0.045, 0.07), depth);
+      water *= 1.0 - 0.6 * shaded;
+      if (puddle > 0.0) run = current(vPos.xz);
+      water = mix(water, vec3(0.05, 0.2, 0.24), run.x * 0.45);
+      water += vec3(0.32, 0.47, 0.52) * run.x * run.y * 0.75;
+      // A bright thread where the water laps the earth.
+      water += vec3(0.09, 0.16, 0.18) * smoothstep(0.06, 0.02, pd) * (0.4 + 0.6 * vnoise(vPos.xz * 4.0 + uTime * 0.25));
+      albedo = mix(albedo, water, puddle);
+      m = normalize(mix(m, vec3(0.0, 1.0, 0.0), puddle));
+      gloss = mix(gloss, 160.0, puddle);
+      reflective = max(reflective, puddle * mix(0.56, 0.84, depth) * (1.0 - 0.35 * run.x * (0.4 + run.y)));
+    }
+  }
   #endif
 
   vec3 spec;
@@ -500,6 +548,9 @@ uniform sampler2D tProps;
 uniform vec4 uRect;
 uniform vec4 uIslands[${MAX_ISLANDS}];
 uniform float uTops[${MAX_ISLANDS}];
+uniform vec4 uPuddles[${MAX_PUDDLES}];
+uniform vec4 uStreams[${MAX_STREAMS}];
+uniform vec2 uStreamInfo[${MAX_STREAMS}];
 varying vec2 vUv;
 /** The raw maps have +z down the image; this one has +z up. */
 float heightAt(sampler2D t, vec2 uv) { return texture2D(t, vec2(uv.x, 1.0 - uv.y)).r; }
@@ -518,7 +569,19 @@ void main() {
     tight += smoothstep(0.06, 0.4, heightAt(tProps, vUv + o * 0.22) - top);
     wide += smoothstep(0.1, 0.9, heightAt(tProps, vUv + o) - top);
   }
-  gl_FragColor = vec4(heightAt(tAll, vUv), tight / 48.0, wide / 48.0, 1.0);
+  // How far inside the nearest water's edge this is. Ponds and streams melt into each other.
+  float pond = -2.0, brook = -2.0;
+  for (int i = 0; i < ${MAX_PUDDLES}; i++) {
+    if (uPuddles[i].z > 0.0) pond = max(pond, uPuddles[i].z - length((p - uPuddles[i].xy) * vec2(0.85, 1.1)));
+  }
+  for (int i = 0; i < ${MAX_STREAMS}; i++) {
+    if (uStreamInfo[i].x <= 0.0) continue;
+    vec2 a = uStreams[i].xy, ab = uStreams[i].zw - a;
+    brook = max(brook, uStreamInfo[i].x - length(p - a - ab * clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0)));
+  }
+  float k = clamp(0.5 + 0.5 * (brook - pond) / 0.3, 0.0, 1.0);
+  float water = mix(pond, brook, k) + 0.3 * k * (1.0 - k);
+  gl_FragColor = vec4(heightAt(tAll, vUv), tight / 48.0, wide / 48.0, water);
 }`;
 
 /**
@@ -560,7 +623,7 @@ export function bakeLighting(renderer: WebGLRenderer, scene: Scene, terrain: Obj
   const quad = new FullScreenQuad(new ShaderMaterial({
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: COMBINE,
-    uniforms: { tAll: { value: all.texture }, tProps: { value: props.texture }, uRect: world.uGroundRect, uIslands: world.uIslands, uTops: world.uTops },
+    uniforms: { tAll: { value: all.texture }, tProps: { value: props.texture }, uRect: world.uGroundRect, uIslands: world.uIslands, uTops: world.uTops, uPuddles: world.uPuddles, uStreams: world.uStreams, uStreamInfo: world.uStreamInfo },
     blending: NoBlending,
     depthTest: false,
   }));

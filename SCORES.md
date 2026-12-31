@@ -7,7 +7,7 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 | 1 | Mushrooms, lighthouse roof, rocks | 4.8 | 7.1 | 1 | 0 | open |
 | 2 | Clouds and sky | 5.5 | 5.5 | 0 | 0 | open |
 | 3 | Light, shadow, color separation | 6.0 | 6.0 | 0 | 0 | open |
-| 4 | Water, waterfalls, puddles, rain | 5.2 | 5.2 | 0 | 0 | open |
+| 4 | Water, waterfalls, puddles, rain | 5.2 | 6.7 | 1 | 0 | open |
 | 5 | Island composition, props, focal points | 6.3 | 6.3 | 0 | 0 | open |
 | 6 | Player, creatures, motion | 4.5 | 7.3 | 1 | 0 | open |
 | 7 | Interface and phones | 6.2 | 6.2 | 0 | 0 | open |
@@ -42,3 +42,13 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 - Also seen: two gulls still overlap above the roof in some frames.
 - New shots: shroomclose, towerclose. Before set `shots/r2-before`, accepted set `shots/r2` (all views).
 - Next round: area 4 (5.2) is now the lowest. The whole-site check is due after round 4.
+
+### Round 3: area 4, water. Accepted.
+
+- Change: streams (a new `stream` prop in `content/islands.json`) run from a pond to each waterfall. Ponds have sunken earth banks, shallow and deep water, stones, reeds and lily pads. The falls leave the stream clear, whiten over the lip and tear into spray. The shoreline is baked into the ground map's alpha channel.
+- Critic: new 6.7, old 4.6. It could not judge flow speed, ripple timing or whether the speckle crawls.
+- Flaws: (1) noisy speckled reflections in the Grove stream, its right pond, and on wet ground right of the small arcade cabinet. (2) The stream-to-fall join shows: color change at the lip, a grass tuft poking through, a sharp kink above it in the Grove, no lip foam or thickness. (3) Hard white smears on the surface, weak depth gradient, windows and lamps barely register, and the even brown bank reads as an outline. Minor: Arcade pond is cramped by the sign and tiles, and storm ground has no real puddles.
+- Next idea for this area: replace the per-pixel noise in the reflection pass with smooth, vertically stretched blur; one material and foam carried over the lip; vary the bank width; keep grass off the falls.
+- Note: terrain albedo now has an explicit 0.604 factor. The old puddle code applied it by accident, and removing it brightens every lawn.
+- New shots: pondclose, fallclose. Before set `shots/r3-before`, accepted set `shots/r3` (all views).
+- Next round: area 2 (5.5) is now the lowest. The whole-site check follows it, after round 4.

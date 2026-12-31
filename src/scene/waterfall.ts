@@ -7,8 +7,8 @@ import { BOB_GLSL, lin, NOISE_GLSL, world } from './lighting';
 import { boulder, type VoxelBatch } from './voxels';
 
 /**
- * Waterfalls: a spring among a few stones on the rim, a short stream to the lip, and one
- * continuous sheet that curves over the edge, frays as it falls and ends in drifting mist.
+ * Waterfalls: a stream (props/water.ts) reaches the rim between a few stones, and one continuous
+ * sheet that curves over the edge, frays as it falls and ends in drifting mist.
  * The water is a ribbon with `s` running along it in world units, so the flow never seams.
  */
 
@@ -59,9 +59,14 @@ void main() {
   col += uFoam * pow(flow, 5.0) * 0.25;
   // The sheet tears into strands and then into spray.
   float a = smoothstep(0.0, 0.16, edge + (strands - 0.5) * 0.35 * smoothstep(0.05, 0.6, fall));
-  a *= mix(0.94, smoothstep(0.25, 0.75, flow + 0.35 * (1.0 - fall)), smoothstep(0.1, 0.7, fall));
-  a *= 1.0 - smoothstep(0.42, 1.0, fall);
-  a *= smoothstep(-0.02, 0.18, s);
+  a *= mix(0.94, smoothstep(0.25, 0.75, flow + 0.35 * (1.0 - fall)), smoothstep(0.1, 0.5, fall));
+  // Strands part company, then break up into falling drops that thin out to nothing.
+  float drops = vnoise(vec2(x * 17.0 + 5.0, run * 1.9 - t * 1.7));
+  float torn = smoothstep(0.22, 0.95, fall);
+  a *= mix(1.0, smoothstep(torn * 0.62, torn * 0.62 + 0.3, drops * 0.55 + threads * 0.45), torn);
+  a *= 1.0 - smoothstep(0.55, 1.0, fall);
+  // It leaves the stream as clear water and only turns white over the lip.
+  a *= smoothstep(0.0, 0.5, s);
   gl_FragColor = vec4(col, a * 0.95);
 }`;
 
@@ -102,7 +107,7 @@ void main() {
   float d = length(vQ);
   float n = vnoise(vQ * 1.6 + vR * 40.0 + uTime * 0.15);
   float a = smoothstep(1.0, 0.1, d + (n - 0.5) * 0.7) * vA;
-  gl_FragColor = vec4(uFoam * (uSky * 1.3 + 0.12 + uFlashColor * uFlash), a * 0.2);
+  gl_FragColor = vec4(uFoam * (uSky * 1.3 + 0.12 + uFlashColor * uFlash), a * 0.075);
 }`;
 
 export interface WaterfallSpec {
@@ -133,9 +138,9 @@ export class Waterfalls {
     const { edge, mid, lip, out } = island.rimAt(θ);
     const side = new Vector3(-out.z, 0, out.x);
 
-    // The spring wells up among stones on the rim, just outside the walkable square.
+    // Stones flank the stream where it leaves the lawn, just outside the walkable square.
     const spring = mid.clone().lerp(edge, 0.4).setY(island.top.y);
-    for (const [s, f, k] of [[-0.62, -0.1, 0.42], [0.6, -0.22, 0.34], [0.05, -0.5, 0.3], [-0.75, 0.45, 0.26], [0.78, 0.4, 0.3]] as const) {
+    for (const [s, f, k] of [[-0.62, -0.1, 0.42], [0.6, -0.22, 0.34], [-0.75, 0.45, 0.26], [0.78, 0.4, 0.3]] as const) {
       const p = spring.clone().addScaledVector(side, s * w).addScaledVector(out, f);
       boulder(solid, p.x, p.y, p.z, k * 1.5, s * 9 + f, propColors.stone);
     }
@@ -211,9 +216,9 @@ export class Waterfalls {
       const low = i > 4;
       const a = over.clone()
         .addScaledVector(out, low ? 0.8 : 0.35)
-        .addScaledVector(side, (r - 0.5) * w * (low ? 2.2 : 1.2));
-      a.y -= low ? 3.2 + r * 3.6 : 0.3;
-      this.mist.push(a.x, a.y, a.z, r, (r - 0.5) * 1.6 + out.x * 0.7, low ? -1.1 : 0.55, (0.5 - r) * 1.6 + out.z * 0.7, low ? 2.2 + r * 1.6 : 1 + r * 0.5);
+        .addScaledVector(side, (r - 0.5) * w * (low ? 2.6 : 1.2));
+      a.y -= low ? 3.0 + r * 5.2 : 0.3;
+      this.mist.push(a.x, a.y, a.z, r, (r - 0.5) * 1.6 + out.x * 0.7, low ? -1.1 : 0.55, (0.5 - r) * 1.6 + out.z * 0.7, low ? 2.2 + r * 2.0 : 0.9 + r * 0.4);
     }
   }
 

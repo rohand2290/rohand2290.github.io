@@ -84,6 +84,7 @@ export class LightRig {
   private readonly twinkles: { index: number; color: Color; phase: number; rate: number }[] = [];
   private readonly smokeSources: Vector3[] = [];
   private puddleCount = 0;
+  private streamCount = 0;
   private readonly beams: Group[] = [];
   private readonly ripples: (Ripple | null)[] = new Array(RIPPLE_POOL).fill(null);
   private rippleMesh!: InstancedMesh;
@@ -142,6 +143,17 @@ export class LightRig {
   addTwinkle(index: number, color: string, seed: number) {
     const r = Math.abs(Math.sin(seed * 12.9898) * 43758.5453) % 1;
     this.twinkles.push({ index, color: new Color(color), phase: r * Math.PI * 2, rate: 0.6 + r * 1.1 });
+  }
+
+  /** Running water along [x, z] points. It ends up in the same shoreline map as the puddles. */
+  addStream(course: [number, number][], half: number) {
+    let s = 0;
+    for (let i = 0; i < course.length - 1; i++) {
+      const [x0, z0] = course[i], [x1, z1] = course[i + 1];
+      world.uStreams.value[this.streamCount]?.set(x0, z0, x1, z1);
+      world.uStreamInfo.value[this.streamCount++]?.set(half, s);
+      s += Math.hypot(x1 - x0, z1 - z0);
+    }
   }
 
   addSmokeSource(pos: Vector3) {

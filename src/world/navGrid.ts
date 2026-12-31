@@ -1,3 +1,4 @@
+import { STREAM_HALF, streamCourse } from './streams';
 import type { IslandSpec, PropSpec } from '../content/types';
 
 /**
@@ -195,6 +196,10 @@ function buildGrid(spec: IslandSpec): IslandGrid {
     const pz = cz + p.at[1];
     if (p.type === 'puddle') {
       puddles.push({ x: px, z: pz, r: Number(p.r ?? 1) });
+      continue;
+    }
+    if (p.type === 'stream') {
+      for (const [sx, sz] of streamCourse(p, 0.3)) puddles.push({ x: px + sx, z: pz + sz, r: Number(p.half ?? STREAM_HALF) });
       continue;
     }
     if (p.type === 'graph-sculpture') {
