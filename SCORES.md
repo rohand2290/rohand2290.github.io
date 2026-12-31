@@ -4,7 +4,7 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 
 | # | Area | Baseline | Latest accepted | Rounds | 8+ in a row | State |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Mushrooms, lighthouse roof, rocks | 4.8 | 4.8 | 0 | 0 | open |
+| 1 | Mushrooms, lighthouse roof, rocks | 4.8 | 7.1 | 1 | 0 | open |
 | 2 | Clouds and sky | 5.5 | 5.5 | 0 | 0 | open |
 | 3 | Light, shadow, color separation | 6.0 | 6.0 | 0 | 0 | open |
 | 4 | Water, waterfalls, puddles, rain | 5.2 | 5.2 | 0 | 0 | open |
@@ -32,3 +32,13 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 - Next idea for this area: bob, squash, lean and roll per footfall, coat hem swing, umbrella lag; raise and center the canopy; curved wings with paler tips; soft contact shadow.
 - Tools: `node scripts/strip.mjs <out.jpg>` makes the walk strip. New shots: hero, heroside, heroback, gulls. The matching "before" set is `shots/loop-0x`. The accepted set is `shots/r1`.
 - Next round: area 1 (4.8) is now the lowest.
+
+### Round 2: area 1, mushrooms, lighthouse, rocks. Accepted.
+
+- Change: `src/scene/forms.ts` adds sculpted shapes. Mushrooms have domed spotted caps, a lit rim and curved stems. The lighthouse is one smooth banded shaft with a railed gallery and a swept cone roof. All rocks are plane-cut boulders, sunk in at the foot of the banks.
+- Critic: new 7.1, old 4.8.
+- Flaws: (1) caps look like shiny plastic near-clones, with faint banding on the lower domes, and the small ones stand in even rows of three. (2) Rocks are scattered, not composed: round ones perch on the Lighthouse ridge, one cluster collides with the cottage chimney, one hangs off Campus's left rim. (3) The lighthouse door is a black hole, the window is a pale block, and the roof has faint streaks where it needs clear panels and a crisp eave.
+- Next idea for this area: matte two or three tone caps with no grooves; three or four silhouettes (flat parasol, tall bell, tilted dome, young button) with varied lean and height; uneven clusters; place rim rocks by hand; panelled door and framed window.
+- Also seen: two gulls still overlap above the roof in some frames.
+- New shots: shroomclose, towerclose. Before set `shots/r2-before`, accepted set `shots/r2` (all views).
+- Next round: area 4 (5.2) is now the lowest. The whole-site check is due after round 4.

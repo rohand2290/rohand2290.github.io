@@ -1,7 +1,7 @@
-import { Box3, Matrix4, Quaternion, Vector3, Euler } from 'three';
+import { Box3, Vector3 } from 'three';
 import { propColors } from '../palette';
 import type { IslandSpec } from '../content/types';
-import type { VoxelBatch } from './voxels';
+import { boulder, type VoxelBatch } from './voxels';
 import type { LightRig } from '../weather/lights';
 import { buildProp } from './props';
 import { buildTerrain, TERRAIN_DEPTH, type RimSection, type TerrainBatch } from './terrain';
@@ -58,19 +58,27 @@ export function buildIsland(
   const rand = rng(hash(spec.id));
   const { maxRim, rimPoints, rimAt } = buildTerrain(terrain, { center: top, footprint: s, bridgeAngles, rand });
 
-  // Rocks: a few tumbled stones sitting on the rim, mostly up on the back knolls.
-  const rockCount = 3 + Math.floor(rand() * 4);
-  const m = new Matrix4();
-  const q = new Quaternion();
-  const e = new Euler();
-  for (let i = 0; i < rockCount; i++) {
-    const r = rimPoints[Math.floor(rand() * rimPoints.length)];
-    if (r.knoll < 0.08 && rand() < 0.7) continue;
-    const size = 0.4 + rand() * 0.55;
-    q.setFromEuler(e.set((rand() - 0.5) * 0.6, rand() * Math.PI, (rand() - 0.5) * 0.6));
-    const pos = r.p.clone().add(new Vector3(0, size * 0.3, 0));
-    m.compose(pos, q, new Vector3(size * (1 + rand() * 0.5), size * 0.75, size));
-    solid.of('blob').push(m.clone(), propColors.stone);
+  // Rocks: a few outcrops round the rim, mostly under the back knolls. Each is one big stone
+  // with smaller ones leaning on it.
+  const outcrops = 3 + Math.floor(rand() * 2);
+  for (let i = 0; i < outcrops; i++) {
+    const n = rimPoints.length;
+    const at = Math.floor(((i + rand() * 0.7) / outcrops) * n);
+    const r = rimPoints[at];
+    if (r.knoll < 0.08 && rand() < 0.5) continue;
+    const size = 0.75 + rand() * 0.4;
+    const turn = rand() * Math.PI * 2;
+    // Set where the bank meets the lawn, so the slope runs in behind them.
+    const foot = (k: number, up: number) => {
+      const { edge, mid } = rimAt((k / n) * Math.PI * 2);
+      return edge.lerp(mid, up);
+    };
+    const p = foot(at, 0.5);
+    boulder(solid, p.x, p.y - size * 0.2, p.z, size, turn, propColors.stone, 1.05);
+    for (const [side, k] of [[1, 0.55], [n - 1, 0.36]] as const) {
+      const q = p.clone().lerp(foot((at + side) % n, 0.35), 0.7 + rand() * 0.2);
+      boulder(solid, q.x, q.y - size * k * 0.2, q.z, size * k, turn + side, propColors.stone);
+    }
   }
 
   const ctx = { solid, emissive, glow, leaves, lights, islandId: spec.id, origin: top };

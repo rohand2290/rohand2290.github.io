@@ -1,0 +1,165 @@
+import { BufferAttribute, BufferGeometry, Color, TorusGeometry, Vector3 } from 'three';
+import { mix, propColors, rosePine as rp } from '../palette';
+import { ball, lathe, Sculpt } from './sculpt';
+
+/**
+ * Sculpted shapes for the scenery that boxes can't draw: mushroom caps and stems, the lighthouse's
+ * tower and roof, and boulders. Each carries its own shading in vertex colors, which multiply the
+ * instance color, so most are placed with white or a pale tint.
+ */
+
+export type Form = 'cap' | 'bell' | 'stem' | 'pad' | 'drum' | 'ring' | 'tower' | 'spire' | 'rock0' | 'rock1' | 'rock2';
+
+type Profile = [number, number][];
+
+/** Cap outlines as [radius, height], unit wide and tall, from the middle of the underside to the crown. */
+export const CAP: Profile = [
+  [0, 0.16], [0.34, 0.13], [0.45, 0.02], [0.485, 0], [0.5, 0.06], [0.494, 0.15], [0.465, 0.31], [0.41, 0.49], [0.33, 0.67], [0.23, 0.83], [0.12, 0.95], [0, 1],
+];
+export const BELL: Profile = [
+  [0, 0.14], [0.32, 0.1], [0.45, 0.01], [0.485, 0], [0.5, 0.05], [0.485, 0.17], [0.44, 0.36], [0.365, 0.57], [0.26, 0.77], [0.14, 0.93], [0, 1],
+];
+
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** Violet at the shoulder, rose at the crown, and pale at the hem where light from the gills comes through. */
+function capForm(profile: Profile): BufferGeometry {
+  const body = new Color(mix(rp.iris, rp.highlightHigh, 0.62)), crown = new Color(mix(mix(rp.iris, rp.love, 0.3), rp.highlightHigh, 0.12));
+  const hem = new Color(mix(rp.iris, rp.text, 0.6)), under = new Color(mix(rp.iris, rp.foam, 0.5));
+  const g = new Sculpt().add(lathe(profile, 48), (p) => {
+    const r = Math.hypot(p.x, p.z);
+    if (p.y < 0.17 && r < 0.46) return under;
+    const c = body.clone().lerp(crown, smooth(0.35, 0.95, p.y)).lerp(hem, 0.7 * smooth(0.3, 0.02, p.y));
+    // Fine grooves running in from the hem.
+    const groove = Math.sin(Math.atan2(p.z, p.x) * 24) > 0 ? 1 : 0;
+    return c.multiplyScalar(1 - 0.13 * groove * smooth(0.62, 0.2, p.y));
+  }, { at: [0, -0.5, 0] }).geometry();
+  // Slightly out of round, with a hem that rises and falls.
+  const p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), r = Math.hypot(x, z) * 2;
+    const k = 1 + (0.022 * Math.sin(a * 3 + 1) + 0.014 * Math.sin(a * 5)) * r;
+    p.setXYZ(i, x * k, y + 0.05 * Math.sin(a * 4 + 2) * r ** 4, z * k);
+  }
+  return g;
+}
+
+/** Foot bulb, waist, a ragged skirt, and a flare into the cap. Bowed a little to one side. */
+function stemForm(): BufferGeometry {
+  const foot = new Color(mix(rp.subtle, rp.highlightHigh, 0.35)), top = new Color(mix(rp.text, rp.rose, 0.35));
+  const g = new Sculpt()
+    .add(lathe([[0.36, 0], [0.48, 0.04], [0.5, 0.09], [0.44, 0.18], [0.34, 0.32], [0.28, 0.52], [0.26, 0.74], [0.29, 0.9], [0.4, 1]], 20), (p) => foot.clone().lerp(top, smooth(0.02, 0.85, p.y)), { at: [0, -0.5, 0] })
+    .add(lathe([[0.25, 0.69], [0.43, 0.62], [0.45, 0.635], [0.36, 0.7], [0.26, 0.77]], 20), mix(rp.text, rp.iris, 0.3), { at: [0, -0.5, 0] })
+    .geometry();
+  const p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + 0.13 * Math.sin(Math.PI * (p.getY(i) + 0.5)));
+  return g;
+}
+
+/** The lighthouse shaft's width at a fraction of its height: it narrows to a waist, then flares. */
+export const towerWidth = (t: number) => (t < 0.78 ? 1.56 - 0.5 * Math.sin((t / 0.78) * Math.PI * 0.5) : 1.06 + 0.42 * ((t - 0.78) / 0.22) ** 2);
+export const TOWER = { height: 4.2, bands: 7 };
+
+/** The banded shaft at full size, standing on y = 0. */
+function towerForm(): BufferGeometry {
+  const s = new Sculpt();
+  const { height, bands } = TOWER;
+  for (let i = 0; i < bands; i++) {
+    const pts: Profile = [];
+    for (let k = 0; k <= 5; k++) {
+      const t = (i + k / 5) / bands;
+      pts.push([towerWidth(t) / 2, t * height]);
+    }
+    s.add(lathe(pts, 32), i % 2 ? propColors.lighthouseBand : propColors.lighthouseWhite);
+  }
+  return s.geometry();
+}
+
+/** The lighthouse roof at full size: a bell-cast cone of sixteen metal sheets under a ball finial. */
+function spireForm(): BufferGeometry {
+  const sheet = new Color(propColors.lighthouseRoof), seam = sheet.clone().multiplyScalar(0.86);
+  const pts: Profile = [[0, 0.06], [0.72, 0.02], [0.8, 0], [0.82, 0.04], [0.8, 0.09], [0.64, 0.24], [0.49, 0.46], [0.35, 0.75], [0.22, 1.05], [0.1, 1.34], [0.045, 1.46], [0, 1.48]];
+  return new Sculpt()
+    .add(lathe(pts, 32), (p) => (Math.floor((Math.atan2(p.z, p.x) / Math.PI) * 8 + 8.5) % 2 ? seam : sheet))
+    .add(lathe([[0.03, 1.42], [0.025, 1.8], [0, 1.84]], 8), propColors.lighthouseFrame)
+    .add(ball(0, 14), propColors.roycRoof, { at: [0, 1.54, 0], size: [0.17, 0.17, 0.17] })
+    .geometry();
+}
+
+/**
+ * A boulder: the solid left when a block is struck by a dozen flat cuts. Every face is a whole
+ * plane, so it reads as split stone. About one unit across; upward faces are paler.
+ */
+function rockForm(seed: number): BufferGeometry {
+  let a = seed * 2654435761;
+  const rand = () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const planes: { n: Vector3; d: number }[] = [];
+  const cut = (yaw: number, pitch: number, d: number) =>
+    planes.push({ n: new Vector3(Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch)), d });
+  cut(rand() * 6, 1.32 + rand() * 0.15, 0.34 + rand() * 0.06);
+  cut(0, -Math.PI / 2, 0.42);
+  for (let i = 0; i < 6; i++) cut(((i + rand() * 0.6) / 6) * Math.PI * 2, 0.02 + rand() * 0.3, 0.38 + rand() * 0.12);
+  for (let i = 0; i < 4; i++) cut(((i + rand() * 0.7) / 4) * Math.PI * 2, 0.7 + rand() * 0.3, 0.37 + rand() * 0.08);
+
+  const pos: number[] = [], nor: number[] = [], col: number[] = [];
+  const u = new Vector3(), w = new Vector3();
+  planes.forEach((p, i) => {
+    // This face's corners: wherever two other cuts cross it, unless a third takes the corner off.
+    const pts: Vector3[] = [];
+    for (let j = 0; j < planes.length; j++) for (let k = j + 1; k < planes.length; k++) {
+      if (j === i || k === i) continue;
+      const q = planes[j], r = planes[k];
+      const det = p.n.dot(u.crossVectors(q.n, r.n));
+      if (Math.abs(det) < 1e-4) continue;
+      const v = u.clone().multiplyScalar(p.d)
+        .add(w.crossVectors(r.n, p.n).multiplyScalar(q.d))
+        .add(w.crossVectors(p.n, q.n).multiplyScalar(r.d))
+        .divideScalar(det);
+      if (planes.every((o) => o.n.dot(v) <= o.d + 1e-5)) pts.push(v);
+    }
+    if (pts.length < 3) return;
+    const mid = pts.reduce((m, v) => m.add(v), new Vector3()).divideScalar(pts.length);
+    const ax = pts[0].clone().sub(mid).normalize(), ay = new Vector3().crossVectors(p.n, ax);
+    const angle = (v: Vector3) => Math.atan2(u.subVectors(v, mid).dot(ay), u.dot(ax));
+    pts.sort((s, t) => angle(s) - angle(t));
+    const tone = 0.84 + 0.34 * Math.max(0, p.n.y) + (rand() - 0.5) * 0.1;
+    for (let k = 0; k < pts.length; k++) for (const v of [mid, pts[k], pts[(k + 1) % pts.length]]) {
+      // Darker toward the ground.
+      const c = tone * (0.86 + 0.28 * smooth(-0.4, 0.25, v.y));
+      pos.push(v.x, v.y, v.z);
+      nor.push(p.n.x, p.n.y, p.n.z);
+      col.push(c, c, c);
+    }
+  });
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
+  g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
+  return g;
+}
+
+export function makeForm(form: Form): BufferGeometry {
+  switch (form) {
+    case 'cap': return capForm(CAP);
+    case 'bell': return capForm(BELL);
+    case 'stem': return stemForm();
+    case 'pad': return new Sculpt().add(ball(0, 12), '#ffffff').geometry();
+    // A round slab with crisp edges: the caps and wall are separate, so shading breaks at the rim.
+    case 'drum': return new Sculpt()
+      .add(lathe([[0.5, -0.5], [0.5, 0.5]], 32), '#ffffff')
+      .add(lathe([[0.5, 0.5], [0, 0.5]], 32), '#ffffff')
+      .add(lathe([[0, -0.5], [0.5, -0.5]], 32), '#ffffff').geometry();
+    case 'ring': return new Sculpt().add(new TorusGeometry(0.5, 0.018, 6, 36), '#ffffff', { turn: [Math.PI / 2, 0, 0] }).geometry();
+    case 'tower': return towerForm();
+    case 'spire': return spireForm();
+    default: return rockForm(Number(form.slice(4)) + 3);
+  }
+}

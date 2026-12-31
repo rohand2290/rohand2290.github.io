@@ -43,26 +43,34 @@ export class Sculpt {
   private readonly nor: number[] = [];
   private readonly col: number[] = [];
 
-  add(geometry: BufferGeometry, color: string, { at = [0, 0, 0], size = [1, 1, 1], turn = [0, 0, 0] }: Placement = {}): this {
+  add(geometry: BufferGeometry, color: string | ((p: Vector3) => Color), { at = [0, 0, 0], size = [1, 1, 1], turn = [0, 0, 0] }: Placement = {}): this {
     const g = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+    const paint = typeof color === 'string' ? new Color(color) : null;
+    const local = new Vector3(), raw = g.getAttribute('position');
+    for (let i = 0; i < raw.count; i++) {
+      const c = paint ?? (color as (p: Vector3) => Color)(local.fromBufferAttribute(raw, i));
+      this.col.push(c.r, c.g, c.b);
+    }
     g.applyMatrix4(new Matrix4().compose(new Vector3(...at), new Quaternion().setFromEuler(new Euler(...turn)), new Vector3(...size)));
     const p = g.getAttribute('position'), n = g.getAttribute('normal');
-    const c = new Color(color);
     for (let i = 0; i < p.count; i++) {
       this.pos.push(p.getX(i), p.getY(i), p.getZ(i));
       this.nor.push(n.getX(i), n.getY(i), n.getZ(i));
-      this.col.push(c.r, c.g, c.b);
     }
     g.dispose();
     return this;
   }
 
-  build(parent: Object3D): Mesh {
+  geometry(): BufferGeometry {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(this.pos), 3));
     g.setAttribute('normal', new BufferAttribute(new Float32Array(this.nor), 3));
     g.setAttribute('color', new BufferAttribute(new Float32Array(this.col), 3));
-    const mesh = new Mesh(g, (material ??= litMaterial({ vertexColors: true })));
+    return g;
+  }
+
+  build(parent: Object3D): Mesh {
+    const mesh = new Mesh(this.geometry(), (material ??= litMaterial({ vertexColors: true })));
     parent.add(mesh);
     return mesh;
   }

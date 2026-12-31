@@ -4,6 +4,7 @@ import {
   ConeGeometry,
   CylinderGeometry,
   DynamicDrawUsage,
+  Euler,
   Group,
   IcosahedronGeometry,
   InstancedMesh,
@@ -13,6 +14,7 @@ import {
   type BufferGeometry,
   type Material,
 } from 'three';
+import { makeForm, type Form } from './forms';
 import { BOB_GLSL, world } from './lighting';
 
 export { islandBobAt, MAX_ISLANDS } from './lighting';
@@ -40,7 +42,11 @@ export function withBob<M extends Material>(material: M, key = 'bob'): M {
 }
 
 /** Base shapes, each one unit across and one tall, centered on the origin, with flat faces. */
-export type Shape = 'cube' | 'octagon' | 'taper' | 'cone' | 'blob' | 'crown';
+export type Shape = 'cube' | 'octagon' | 'taper' | 'cone' | 'blob' | 'crown' | Form;
+
+const FACETED = new Set<Shape>(['octagon', 'taper', 'cone', 'blob', 'crown']);
+/** Whether a shape carries its own shading (see forms.ts). */
+export const isForm = (s: Shape): s is Form => s !== 'cube' && !FACETED.has(s);
 
 const OCT = 0.5 / Math.cos(Math.PI / 8); // corner radius that puts the flats one unit apart
 const geometries: Partial<Record<Shape, BufferGeometry>> = {};
@@ -65,6 +71,7 @@ function lumpy(g: BufferGeometry, amount: number): BufferGeometry {
 
 function makeGeometry(shape: Shape): BufferGeometry {
   if (shape === 'cube') return new BoxGeometry(1, 1, 1);
+  if (isForm(shape)) return makeForm(shape);
   const g =
     shape === 'octagon' ? new CylinderGeometry(OCT, OCT, 1, 8, 1, false, Math.PI / 8)
     : shape === 'cone' ? new ConeGeometry(OCT, 1, 8, 1, false, Math.PI / 8)
@@ -103,6 +110,13 @@ export function beamMatrix(a: Vector3, b: Vector3, thickness: number, out: Matri
   tmpQ.setFromUnitVectors(UP, Y.copy(b).sub(a).normalize());
   tmpS.set(thickness, a.distanceTo(b), thickness);
   return out.compose(tmpP, tmpQ, tmpS);
+}
+
+/** Sets a boulder into the ground: `s` across, turned by `turn`, with about a third of it buried. */
+export function boulder(batch: VoxelBatch, x: number, y: number, z: number, s: number, turn: number, color: string, tall = 0.85) {
+  const variant = (['rock0', 'rock1', 'rock2'] as const)[Math.abs(Math.floor(turn * 7.3 + s * 31)) % 3];
+  const q = new Quaternion().setFromEuler(new Euler(Math.sin(turn * 5) * 0.14, turn, Math.cos(turn * 3) * 0.14));
+  batch.of(variant).push(new Matrix4().compose(new Vector3(x, y + s * tall * 0.14, z), q, new Vector3(s * 1.1, s * tall, s)), color);
 }
 
 /** Collects boxes for one material, then builds a single InstancedMesh (one draw call). */

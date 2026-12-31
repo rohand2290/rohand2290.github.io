@@ -5,7 +5,7 @@ import { NavGrid } from '../world/navGrid';
 import type { IslandRecord } from './islands';
 import { rng } from './islands';
 import { litMaterial } from './lighting';
-import type { VoxelBatch } from './voxels';
+import { boulder, type VoxelBatch } from './voxels';
 
 /**
  * Grass, flowers and pebbles. They grow in drifts: along the rim, round the foot of things and in
@@ -105,14 +105,14 @@ export function growFoliage(spec: WorldSpec, islands: Map<string, IslandRecord>,
       const lx = (r() * 2 - 1) * (half - 0.4), lz = (r() * 2 - 1) * (half - 0.4);
       if (!free(lx, lz, 0.1)) continue;
       const s = 0.1 + r() * r() * 0.26;
-      solid.of('blob').standing(x + lx, y - s * 0.2, z + lz, s * 1.25, s * 0.8, s, mix(propColors.stone, rp.highlightHigh, r() * 0.7));
+      boulder(solid, x + lx, y, z + lz, s * 1.3, r() * 6, mix(propColors.stone, rp.highlightHigh, r() * 0.7));
     }
     // Rock broken off the underside, hanging in the air below it.
     for (let i = 0; i < 4; i++) {
       const θ = r() * Math.PI * 2, d = half * (0.75 + r() * 0.45), s = 0.35 + r() * 0.75;
       q.setFromAxisAngle(up, r() * 3);
       m.compose(new Vector3(x + Math.cos(θ) * d, y - 3.4 - r() * 2.6, z + Math.sin(θ) * d), q, new Vector3(s, s * 1.3, s * 0.9));
-      solid.of('blob').push(m.clone(), palette.dirtLit);
+      solid.of(i % 2 ? 'rock1' : 'rock2').push(m.clone(), palette.dirtLit);
     }
   });
 

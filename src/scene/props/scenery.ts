@@ -1,7 +1,7 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { mix, palette, propColors, rosePine as rp } from '../../palette';
 import type { PropSpec } from '../../content/types';
-import type { VoxelBatch } from '../voxels';
+import { boulder, type VoxelBatch } from '../voxels';
 import type { PropContext } from './index';
 
 /** Set dressing: the things that give each island its outline and mood but hold no content. */
@@ -287,6 +287,6 @@ export function boulders(ctx: PropContext, p: Vector3, spec: PropSpec) {
   const s = Number(spec.scale ?? 1);
   const r = rand(p, 11);
   for (const [x, z, k] of [[0, 0, 1.2], [0.85, 0.3, 0.7], [-0.6, 0.6, 0.55], [0.3, 0.85, 0.36]] as const) {
-    turned(ctx.solid.of('blob'), at(p, x * s, k * s * 0.28, z * s), new Vector3(k, k * 0.85, k * 0.9).multiplyScalar(s), new Euler(r(), r() * 3, r()), mix(stone, rp.highlightHigh, r() * 0.6));
+    boulder(ctx.solid, p.x + x * s, p.y, p.z + z * s, k * s * 1.15, r() * 6, mix(stone, rp.highlightHigh, r() * 0.45), 0.95);
   }
 }

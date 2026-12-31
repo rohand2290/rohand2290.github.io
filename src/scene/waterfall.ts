@@ -4,7 +4,7 @@ import type { IslandSpec } from '../content/types';
 import type { LightRig } from '../weather/lights';
 import type { IslandRecord } from './islands';
 import { BOB_GLSL, lin, NOISE_GLSL, world } from './lighting';
-import type { VoxelBatch } from './voxels';
+import { boulder, type VoxelBatch } from './voxels';
 
 /**
  * Waterfalls: a spring among a few stones on the rim, a short stream to the lip, and one
@@ -137,7 +137,7 @@ export class Waterfalls {
     const spring = mid.clone().lerp(edge, 0.4).setY(island.top.y);
     for (const [s, f, k] of [[-0.62, -0.1, 0.42], [0.6, -0.22, 0.34], [0.05, -0.5, 0.3], [-0.75, 0.45, 0.26], [0.78, 0.4, 0.3]] as const) {
       const p = spring.clone().addScaledVector(side, s * w).addScaledVector(out, f);
-      solid.of('blob').standing(p.x, p.y - 0.1, p.z, k * 1.3, k * 0.95, k * 1.1, propColors.stone);
+      boulder(solid, p.x, p.y, p.z, k * 1.5, s * 9 + f, propColors.stone);
     }
 
     // The path: along the rim, over the lip, then a falling arc.

@@ -1,8 +1,9 @@
-import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
-import { rosePine, palette, propColors } from '../../palette';
+import { Matrix4, Quaternion, Vector3 } from 'three';
+import { mix, rosePine, palette, propColors } from '../../palette';
 import type { PropSpec } from '../../content/types';
 import { ISO_RIGHT } from '../camera';
-import type { VoxelBatch } from '../voxels';
+import { boulder, type VoxelBatch } from '../voxels';
+import { BELL, CAP, TOWER, towerWidth } from '../forms';
 import type { LightRig } from '../../weather/lights';
 import { blossomTree, boulders, cottage, crates, lampPost, lookout, marquee, path, pine, plaza, rowboat, stringLights, vending } from './scenery';
 import { GRAPH_NODES, groveShroom } from '../../world/navGrid';
@@ -286,9 +287,11 @@ class ShroomFrame {
     return batch.push(this.frame.clone().multiply(m), color);
   }
 
-  /** Regular octagon slab W across the flats, h tall, bottom at y (local). */
-  octagon(batch: VoxelBatch, y: number, W: number, h: number, color: string) {
-    this.box(batch.of('octagon'), 0, y + h / 2, 0, W, h, W, color);
+  /** A flat disc `d` across, lying on a dome that falls away by `slope` toward the angle `a`. */
+  lay(batch: VoxelBatch, x: number, y: number, z: number, a: number, slope: number, d: number, color: string) {
+    const q = new Quaternion().setFromAxisAngle(new Vector3(Math.sin(a), 0, -Math.cos(a)), slope);
+    const m = new Matrix4().compose(new Vector3(x, y, z), q, new Vector3(d, d * 0.22, d));
+    return batch.push(this.frame.clone().multiply(m), color);
   }
 
   point(x: number, y: number, z: number) {
@@ -312,10 +315,8 @@ interface ShroomOpts {
 }
 
 /**
- * A low-poly blue mushroom, after the reference: a thick stem on a wide, bulbous foot that narrows
- * up its length and flares again under the cap; a broad cap with a thick rim that turns down at the
- * edge and a flat, paler top. The stem and cap are shaded solids so their faces read as facets;
- * the gills underneath and the spots on top glow. Small mushrooms carry a taller bell cap.
+ * A glowing violet mushroom: a bulbous stem with a skirt, and a domed cap with a thin pale hem,
+ * light spilling from the gills beneath, and flat warts on top. Small ones carry a taller bell cap.
  */
 function shroom(ctx: PropContext, x: number, y: number, z: number, h: number, capW: number, seed: number, opts: ShroomOpts = {}) {
   const { emissive, solid, glow, lights } = ctx;
@@ -323,47 +324,41 @@ function shroom(ctx: PropContext, x: number, y: number, z: number, h: number, ca
   const f = ShroomFrame.at(x, y, z, opts.lean ?? LEFT, opts.angle ?? 0.05);
   const bell = !!opts.bell;
 
-  // Stem: one tapering piece from the foot to the neck, then a short flare under the cap.
-  const foot = capW * (bell ? 0.36 : 0.34);
-  const neck = foot * 0.6;
-  f.box(solid.of('taper'), 0, h * 0.45, 0, foot, h * 0.9, foot, propColors.shroomStem);
-  f.octagon(solid, h * 0.88, neck * 1.25, h * 0.12, propColors.shroomFoot);
-  // The foot swells out just above the grass.
-  f.octagon(solid, 0, foot * 1.12, Math.min(0.18, h * 0.08), propColors.shroomFoot);
+  // Stem, from a bulb in the grass to a flare under the cap.
+  const foot = capW * (bell ? 0.36 : 0.32);
+  f.box(solid.of('stem'), 0, h * 0.5, 0, foot, h, foot, '#ffffff', rand() * 6);
 
-  // Cap. Glowing gills underneath, then a downturned rim and a flat-topped dome.
-  const capH = capW * (bell ? 0.42 : 0.26);
-  const yc = h;
-  f.octagon(emissive, yc - 0.04, capW * 0.82, 0.06, propColors.shroomGill);
-  const layers: [number, number, string][] = bell
-    ? [[1, 0.3, propColors.shroomBrim], [0.84, 0.28, propColors.shroomCap], [0.6, 0.24, propColors.shroomCap], [0.34, 0.18, propColors.shroomCrown]]
-    : [[1, 0.3, propColors.shroomBrim], [0.95, 0.24, propColors.shroomCap], [0.82, 0.2, propColors.shroomCap], [0.62, 0.16, propColors.shroomCrown], [0.4, 0.1, propColors.shroomCrown]];
-  // The rim hangs a little below the gills, the way the reference's edge turns down.
-  let ly = yc - capH * 0.18;
-  const ledges: [number, number, number][] = [];
-  layers.forEach(([wk, hk, col], i) => {
-    const lh = capH * hk;
-    f.octagon(glow, ly, capW * wk, lh, col);
-    ly += lh;
-    const next = layers[i + 1];
-    ledges.push([capW * (next ? next[0] : 0) * 0.5, capW * wk * 0.5 * 0.92, ly]);
-  });
+  // Glowing gills, then the cap over them. No two are quite the same width, height or tint.
+  const outline = bell ? BELL : CAP;
+  const capH = capW * (bell ? 0.66 : 0.42) * (0.92 + rand() * 0.2);
+  const y0 = h - capH * 0.14;
+  f.box(emissive.of('drum'), 0, h - 0.01, 0, capW * 0.7, 0.03, capW * 0.7, propColors.shroomGill);
+  // Their light catches the lip of the hem.
+  f.box(emissive.of('ring'), 0, y0 + capH * 0.015, 0, capW * 0.965, capW * 0.9, capW * 0.965, mix(rosePine.iris, rosePine.highlightHigh, 0.25));
+  const tint = mix('#ffffff', rand() < 0.5 ? rosePine.rose : rosePine.iris, rand() * 0.35);
+  f.box(glow.of(bell ? 'bell' : 'cap'), 0, y0 + capH / 2, 0, capW, capH, capW, tint, rand() * 6);
 
-  // A scatter of glowing spots on the exposed ledges of the cap.
-  const spots = Math.round(capW * (bell ? 2 : 3.5));
+  // Pale warts lying flat on the dome, larger toward the crown.
+  const spots = bell ? 4 : 9;
+  const swirl = rand() * 6;
   for (let k = 0; k < spots; k++) {
-    const [r0, r1, sy] = ledges[1 + Math.floor(rand() * (ledges.length - 1))];
-    const a = rand() * Math.PI * 2;
-    const r = r0 + rand() * Math.max(0.01, r1 - r0);
-    const d = 0.05 + rand() * 0.05;
-    const i = f.box(emissive, Math.cos(a) * r, sy + d / 2, Math.sin(a) * r, d, d, d, propColors.shroomSpot);
-    lights.addTwinkle(i, propColors.shroomSpot, seed * 31 + k);
+    const u = k === 0 ? 0.12 : 0.3 + 0.55 * ((k * 0.618 + rand() * 0.2) % 1); // how far out from the middle
+    const a = swirl + k * 2.39996 + rand() * 0.5;
+    // Find that point on the outline (listed from the hem in to the crown).
+    const r = u * 0.5;
+    let q = outline.length - 1;
+    while (q > 5 && outline[q - 1][0] < r) q--;
+    const [r1, v1] = outline[q], [r0, v0] = outline[q - 1];
+    const v = v1 + ((v0 - v1) * (r - r1)) / (r0 - r1);
+    const slope = Math.atan2((v1 - v0) * capH, (r0 - r1) * capW);
+    const d = capW * (0.15 - 0.09 * u) * (0.75 + rand() * 0.5);
+    f.lay(glow.of('pad'), Math.cos(a) * r * capW, y0 + v * capH, Math.sin(a) * r * capW, a, slope, d, propColors.shroomSpot);
   }
 
   if (opts.glow !== false) {
     // The glow lives under the cap, so it lights the stem and the grass around the foot.
-    lights.addLamp(ctx.islandId, f.point(0, yc * 0.72, 0), capW * 1.7 + 1, propColors.shroomGlow, 1.5);
-    lights.addHalo(ctx.islandId, f.point(0, yc - 0.1, 0), capW * 2.4 + 1, propColors.shroomGlow, 0.05, true);
+    lights.addLamp(ctx.islandId, f.point(0, h * 0.72, 0), capW * 1.7 + 1, propColors.shroomGlow, 1.5);
+    lights.addHalo(ctx.islandId, f.point(0, h - 0.1, 0), capW * 2.4 + 1, propColors.shroomGlow, 0.05, true);
   }
 }
 
@@ -534,53 +529,48 @@ function octagon(batch: VoxelBatch, x: number, y: number, z: number, W: number, 
   batch.octagon(x, y, z, W, h, color);
 }
 
-/** A chunky low-poly rock: a turned, slightly tilted block with a smaller one on top. */
-function rock(batch: VoxelBatch, x: number, y: number, z: number, s: number, turn: number, color: string) {
-  const q = new Quaternion().setFromEuler(new Euler(0.12, turn, -0.1));
-  batch.push(new Matrix4().compose(new Vector3(x, y + s * 0.3, z), q, new Vector3(s, s * 0.8, s * 0.85)), color);
-  const q2 = new Quaternion().setFromEuler(new Euler(-0.1, turn + 0.5, 0.15));
-  batch.push(new Matrix4().compose(new Vector3(x - s * 0.1, y + s * 0.75, z + s * 0.05), q2, new Vector3(s * 0.6, s * 0.5, s * 0.6)), color);
-}
-
 /**
- * Striped octagonal tower on a stone plinth: it narrows toward a waist, flares out under a red
- * gallery, then a framed glass lantern and a tall stepped red roof. Rocks huddle round the base.
+ * The lighthouse: a round banded shaft on a stone footing, narrowing to a waist and flaring under a
+ * railed gallery, then a framed glass lantern and a bell-cast red roof. Boulders bank up round it.
  */
 function lighthouse(ctx: PropContext, p: Vector3) {
   const { solid, emissive, lights } = ctx;
-  const { lighthouseWhite: white, lighthouseBand: red, lighthouseRoof: roof, lighthouseFrame: frame } = propColors;
-  const { lighthouseStone: stone, lighthouseRock: rockColor } = propColors;
+  const { lighthouseWhite: white, lighthouseBand: red, lighthouseFrame: frame, lighthouseStone: stone, lighthouseRock: rockColor } = propColors;
   const oct = (y: number, W: number, h: number, c: string, batch = solid) => octagon(batch, p.x, p.y + y, p.z, W, h, c);
+  const drum = (y: number, W: number, h: number, c: string) => solid.of('drum').standing(p.x, p.y + y, p.z, W, h, W, c);
 
-  // Stone plinth.
-  const plinth = 0.7;
-  oct(0, 2.0, plinth, stone);
+  // Two courses of stone.
+  const plinth = 0.62;
+  drum(0, 2.2, 0.36, stone);
+  drum(0.36, 1.86, plinth - 0.36, mix(stone, white, 0.25));
 
-  // Tower: alternating white and red stripes, tapering to a waist, then flaring under the gallery.
-  const stripes = 10, stripeH = 0.42;
-  const width = (t: number) => (t < 0.75 ? 1.5 - 0.4 * (t / 0.75) : 1.1 + 0.45 * ((t - 0.75) / 0.25) ** 2);
-  for (let i = 0; i < stripes; i++) {
-    oct(plinth + i * stripeH, width((i + 0.5) / stripes), stripeH, i % 2 ? red : white);
-  }
-  const top = plinth + stripes * stripeH;
+  solid.of('tower').box(p.x, p.y + plinth, p.z, 1, 1, 1, '#ffffff');
+  const top = plinth + TOWER.height;
+  const bandH = TOWER.height / TOWER.bands;
 
   // Door at the foot and a lit window partway up, both on the lit (+z) face.
-  const w0 = width(0.05);
-  solid.standing(p.x, p.y + plinth, p.z + w0 / 2 + 0.01, 0.36, 0.68, 0.04, frame);
-  solid.standing(p.x, p.y + plinth, p.z + w0 / 2 + 0.03, 0.26, 0.58, 0.04, rosePine.base);
-  const winY = p.y + plinth + 5.5 * stripeH;
-  const wWin = width(0.55);
-  solid.box(p.x, winY, p.z + wWin / 2 + 0.01, 0.3, 0.44, 0.04, frame);
-  emissive.box(p.x, winY, p.z + wWin / 2 + 0.03, 0.2, 0.34, 0.04, palette.warmLight);
+  const zDoor = p.z + towerWidth(0.08) / 2;
+  solid.standing(p.x, p.y + plinth, zDoor - 0.06, 0.46, 0.8, 0.2, white);
+  solid.standing(p.x, p.y + plinth, zDoor, 0.32, 0.68, 0.12, rosePine.base);
+  solid.standing(p.x, p.y + 0.36, zDoor + 0.16, 0.56, 0.13, 0.24, stone);
+  const winY = p.y + plinth + 3.5 * bandH;
+  const zWin = p.z + towerWidth(0.5) / 2;
+  solid.box(p.x, winY, zWin - 0.04, 0.34, 0.5, 0.14, white);
+  emissive.box(p.x, winY, zWin + 0.02, 0.2, 0.36, 0.06, palette.warmLight);
 
-  // Gallery: white trim, then a wide red deck.
-  oct(top, 1.58, 0.08, white);
-  oct(top + 0.08, 1.78, 0.28, red);
+  // Gallery: a white trim, the deck, and a rail on slim posts.
+  drum(top, 1.62, 0.08, white);
+  drum(top + 0.08, 1.92, 0.13, red);
+  const deck = top + 0.21, railH = 0.36, railR = 0.89;
+  for (let k = 0; k < 14; k++) {
+    const a = (k / 14) * Math.PI * 2;
+    solid.standing(p.x + Math.cos(a) * railR, p.y + deck, p.z + Math.sin(a) * railR, 0.045, railH, 0.045, white);
+  }
+  for (const k of [0.55, 1]) solid.of('ring').box(p.x, p.y + deck + railH * k, p.z, railR * 2, k === 1 ? 1.8 : 1.1, railR * 2, white);
 
   // Lantern room: frame ring, glowing glass, eight posts on the corners, top ring.
-  const lanternBase = top + 0.36;
-  oct(lanternBase, 1.02, 0.12, frame);
-  const glassY = lanternBase + 0.12, glassH = 0.72;
+  oct(deck, 1.02, 0.14, frame);
+  const glassY = deck + 0.14, glassH = 0.76;
   oct(glassY, 0.86, glassH, palette.warmLight, emissive);
   const postR = (0.9 / 2) / Math.cos(Math.PI / 8);
   for (let k = 0; k < 8; k++) {
@@ -588,29 +578,20 @@ function lighthouse(ctx: PropContext, p: Vector3) {
     const px = p.x + Math.cos(ang) * postR, pz = p.z + Math.sin(ang) * postR;
     solid.beam(new Vector3(px, p.y + glassY, pz), new Vector3(px, p.y + glassY + glassH, pz), 0.07, frame);
   }
-  oct(glassY + glassH, 1.02, 0.1, frame);
+  oct(glassY + glassH, 1.02, 0.08, frame);
+  solid.of('spire').box(p.x, p.y + glassY + glassH + 0.06, p.z, 1, 1, 1, '#ffffff');
 
-  // Roof: a wide red eave, then a tall stepped spire and a thin finial.
-  let y = glassY + glassH + 0.1;
-  oct(y, 1.42, 0.16, roof);
-  y += 0.16;
-  for (const w of [1.15, 0.9, 0.66, 0.44, 0.24]) {
-    oct(y, w, 0.24, roof);
-    y += 0.24;
-  }
-  solid.beam(new Vector3(p.x, p.y + y, p.z), new Vector3(p.x, p.y + y + 0.35, p.z), 0.06, frame);
-
-  // Rocks clustered round the plinth (kept inside the nav footprint).
+  // Boulders banked against the footing (kept inside the nav footprint).
   for (const [ox, oz, s, turn, c] of [
-    [-1.15, 0.55, 0.62, 0.4, stone],
-    [-1.1, -0.45, 0.5, 1.1, rockColor],
-    [0.35, 1.2, 0.48, 0.7, rockColor],
-    [1.15, 0.6, 0.58, 0.2, stone],
-    [1.2, -0.5, 0.42, 0.9, rockColor],
-    [-0.3, -1.2, 0.55, 0.3, stone],
-    [0.8, 1.15, 0.3, 1.4, stone],
+    [-1.1, 0.5, 0.95, 0.4, stone],
+    [-0.75, 1.05, 0.5, 2.1, rockColor],
+    [-1.15, -0.45, 0.7, 1.1, rockColor],
+    [1.05, 0.72, 0.85, 0.2, stone],
+    [0.62, 1.15, 0.42, 1.4, rockColor],
+    [1.2, -0.4, 0.62, 0.9, rockColor],
+    [-0.3, -1.15, 0.8, 0.3, stone],
   ] as const) {
-    rock(solid, p.x + ox, p.y, p.z + oz, s, turn, c);
+    boulder(solid, p.x + ox, p.y, p.z + oz, s, turn, c, 1);
   }
 
   const lamp = new Vector3(p.x, p.y + glassY + glassH / 2, p.z);

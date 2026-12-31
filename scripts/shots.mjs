@@ -73,6 +73,9 @@ const SHOTS = {
   flash: { act: async (page) => page.evaluate(() => (window.__strike(), new Promise((r) => setTimeout(r, 160)))), settle: 0 },
   clear: { act: async (page) => (await page.locator('#weather-toggle').click(), page.locator('#weather-toggle').click()) },
   panel: { hash: '#lab/roche' },
+  // Mushrooms, lighthouse and rocks up close.
+  shroomclose: { act: closeUp('grove', 11, 1.5) },
+  towerclose: { act: closeUp('lighthouse', 10, 4) },
   // The character and creatures up close.
   hero: { act: portrait(5) },
   heroside: { act: portrait(5, Math.PI / 2) },

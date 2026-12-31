@@ -25,7 +25,7 @@ import { ROYCE_CAT_SEAT } from './props';
 import { buildIsland, type IslandRecord } from './islands';
 import { TerrainBatch } from './terrain';
 import { bakeLighting, emissiveMaterial, islandBobAt, litMaterial, MAX_ISLANDS, setLightingTier, setMood, world as shared } from './lighting';
-import { VoxelBatch } from './voxels';
+import { isForm, VoxelBatch } from './voxels';
 import { Waterfalls } from './waterfall';
 import { PostFx } from './postfx';
 import { Sky } from './sky';
@@ -154,12 +154,12 @@ export class World {
     this.waterfalls = new Waterfalls(opts.spec.islands, this.islands, this.lights, solid);
     const grass = growFoliage(opts.spec, this.islands, solid, opts.isPhone);
 
-    const solids = solid.build((shape) => litMaterial({ box: shape === 'cube' }));
+    const solids = solid.build((shape) => litMaterial({ box: shape === 'cube', vertexColors: isForm(shape) }));
     this.bridgeDip = new BridgeDip(this.bridges, solids.cubes);
     const lit = emissive.build(() => emissiveMaterial(), true);
     this.lights.finalize(lit.cubes);
     // Mushroom caps: shaded like anything else, and faintly lit from within.
-    const glows = glow.build((shape) => litMaterial({ box: shape === 'cube', glow: 0.1 }));
+    const glows = glow.build((shape) => litMaterial({ box: shape === 'cube', vertexColors: isForm(shape), glow: 0.12 }));
     const land = terrain.build();
     const crowns = leaves.build(() => litMaterial({ sway: 'leaves' }));
     this.scene.add(land, solids.group, lit.group, glows.group, crowns.group);
