@@ -36,7 +36,6 @@
   --lip: 4px;
   --round: 9px;
   --board: rgba(31, 29, 46, 0.95);
-  --clouds: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 150' preserveAspectRatio='xMidYMax slice'%3E%3Cg fill='%232a2740'%3E%3Ccircle cx='40' cy='110' r='52'/%3E%3Ccircle cx='112' cy='88' r='46'/%3E%3Ccircle cx='178' cy='118' r='44'/%3E%3Ccircle cx='300' cy='126' r='40'/%3E%3Ccircle cx='362' cy='96' r='50'/%3E%3Ccircle cx='440' cy='82' r='58'/%3E%3Ccircle cx='520' cy='106' r='50'/%3E%3Ccircle cx='606' cy='92' r='58'/%3E%3Cpath d='M0 118h640v40H0z'/%3E%3C/g%3E%3Cg fill='%23353150'%3E%3Ccircle cx='0' cy='142' r='46'/%3E%3Ccircle cx='70' cy='146' r='38'/%3E%3Ccircle cx='150' cy='150' r='30'/%3E%3Ccircle cx='226' cy='134' r='40'/%3E%3Ccircle cx='290' cy='150' r='32'/%3E%3Ccircle cx='400' cy='152' r='34'/%3E%3Ccircle cx='476' cy='138' r='42'/%3E%3Ccircle cx='552' cy='150' r='36'/%3E%3Ccircle cx='634' cy='138' r='44'/%3E%3C/g%3E%3C/svg%3E");
 
   /* Type */
   --font-pixel: 'Pixelify Sans', ui-sans-serif, system-ui, sans-serif;

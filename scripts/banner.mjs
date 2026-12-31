@@ -1,7 +1,7 @@
-// Renders the picture at the top of the resume page from the real world: node scripts/banner.mjs
+// Renders the pictures on the resume page and in the notes from the real world: node scripts/banner.mjs
 // Needs cwebp. Run it again after the islands change.
 import { execFileSync } from 'node:child_process';
-import { rmSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 
@@ -18,13 +18,37 @@ await page.evaluate(() => {
   const w = window.__world;
   w.stopFollowing();
   w.iso.maxScale = 200;
-  w.iso.animateTo([w.iso.cx, w.iso.cy + 1, 11.5], 0);
+  w.iso.animateTo([w.iso.cx, w.iso.cy - 3, 10.5], 0);
   w.focusOn?.(innerHeight / 2, true);
 });
 await page.waitForTimeout(4000);
 await page.screenshot({ path: 'shots/banner.png' });
+await page.close();
+
+// The picture at the top of each island's notes, in the storm the visitor arrives in.
+const ids = ['campus', 'lab', 'grove', 'arcade', 'lighthouse'];
+await Promise.all(ids.map(async (id) => {
+  const p = await browser.newPage({ viewport: { width: 1280, height: 520 } });
+  await p.addInitScript(() => (window.__fullQuality = true));
+  await p.goto(server.resolvedUrls.local[0]);
+  await p.waitForFunction(() => window.__world && document.querySelector('#world.ready'));
+  await p.addStyleTag({ content: '#app{visibility:hidden}' });
+  await p.evaluate((id) => {
+    const w = window.__world, i = w.islands.get(id), t = i.top;
+    const up = id === 'lighthouse' ? 2.6 : 1.2;
+    w.stopFollowing();
+    w.iso.maxScale = 200;
+    w.iso.animateTo([(t.x - t.z) * Math.SQRT1_2, (-t.x + 2 * (t.y + up) - t.z) / Math.sqrt(6), 640 / i.size], 0);
+    w.focusOn?.(innerHeight / 2, true);
+  }, id);
+  await p.waitForTimeout(3000);
+  await p.screenshot({ path: `shots/note-${id}.png` });
+}));
 await browser.close();
 await server.close();
-execFileSync('cwebp', ['-quiet', '-q', '82', 'shots/banner.png', '-o', 'public/islands.webp']);
-rmSync('shots/banner.png');
+mkdirSync('public/notes', { recursive: true });
+for (const [from, to] of [['banner', 'islands'], ...ids.map((id) => [`note-${id}`, `notes/${id}`])]) {
+  execFileSync('cwebp', ['-quiet', '-q', '80', `shots/${from}.png`, '-o', `public/${to}.webp`]);
+  rmSync(`shots/${from}.png`);
+}
 process.exit(0);

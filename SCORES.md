@@ -10,7 +10,7 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 | 4 | Water, waterfalls, puddles, rain | 5.2 | 6.9 | 3 | 0 | open |
 | 5 | Island composition, props, focal points | 6.3 | 7.3 | 1 | 0 | open |
 | 6 | Player, creatures, motion | 4.5 | 7.3 | 1 | 0 | open |
-| 7 | Interface and phones | 6.2 | 6.9 | 1 | 0 | open |
+| 7 | Interface and phones | 6.2 | 7.6 | 2 | 0 | open |
 
 ## Baseline flaws (fresh critic, loop-0)
 
@@ -136,3 +136,15 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 - Next idea for this area (its last round before parking): find what the slab is (probably a wall whose hidden faces the screen can't show) and fall back to sky where the ray lands behind something. Stronger, darker puddles, fewer of them. A foam roll along the lip, whitening at a different distance for each strand.
 - Before set `shots/r9`, accepted set `shots/r10` (all views).
 - Next round: areas 4 and 7 tie at 6.9. Area 7 goes next, since it has had one round and water three.
+
+### Round 11: area 7, interface and phones. Accepted.
+
+- Change: the reading panel opens on a rendered picture of its island (`public/notes/*.webp`), fits its content, and hides the card behind it; the flat clouds are gone. The controls line shares a board with the island buttons, has keycaps, and tucks away after two units of walking. It returns on hover or focus on desktop, and stays hidden for the rest of the visit on phones. Smaller signs with longer ropes; the Grove and Lab signs moved on phones. Tagline sits under the name on phones, and the resume name no longer covers the lighthouse.
+- Critic: new 7.6, old 6.6. It could not judge motion, hover, focus, joystick feel, panel scrolling on phones, or safe areas.
+- Flaws: (1) `panel-desktop`: the panel cuts through the header buttons and dock, the body is one block of monospace text, and the role line wraps inside "Santa Clara, CA". (2) `prompt-phone`: the tagline prints over the Lab once the camera moves in, and a clipped sign shows under Plain resume. (3) `lab-desktop`: the note card is jammed under the tagline, with an empty top row and no picture, and the Campus sign nearly touches the dock. Minor: controls text is small and dim, and "Lighthouse" sits close to the edge in the phone tab bar.
+- Own note: at 320 px, "Hide stick" covers part of the Campus sign.
+- Next idea for this area: fade the header and dock out while the panel is open. Role, dates and place on separate lines, with more leading (wording and paragraphs are the owner's, so don't split the text itself). A strip of the island picture on the desktop card, with more space above it. A stronger header scrim on phones, and hide signs that touch the header.
+- `node scripts/banner.mjs` now draws the resume banner and all five note pictures. Run it again after the last round.
+- JS 251.7 KB gzipped.
+- Before set `shots/r10`, accepted set `shots/r11` (all views).
+- Next round: area 4 (6.9) is now the lowest. It is water's fourth and last round before parking. The whole-site check follows it, after round 12.

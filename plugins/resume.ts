@@ -111,6 +111,7 @@ export function buildResumeHtml(root: string): string {
     font: 15px/1.55 "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
   a { color: var(--frame); text-underline-offset: 2px; }
   a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  @media (max-width: 640px) { .banner { height: 230px; object-position: 50% 30%; } .page { margin-top: -1.6rem; } }
   header { margin-bottom: 2rem; }
   h1 { font-size: clamp(2rem, 7vw, 2.6rem); text-shadow: 0 2px 0 var(--paper), 0 0 16px var(--paper); line-height: 1.1; margin: 0 0 .25rem; letter-spacing: -0.01em; }
   .tagline { margin: 0; color: var(--muted); }

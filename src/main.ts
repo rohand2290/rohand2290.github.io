@@ -219,7 +219,7 @@ function readNote() {
   pushRoute(state.island, item.id);
   state.pushedPanel = true;
   sound.play('panelOpen');
-  panel.show(item);
+  panel.show(item, state.island);
 }
 
 function hidePanel() {
@@ -250,7 +250,7 @@ function applyRoute() {
   if (item && findItem(island, item)) {
     openIsland(island, false, item, false);
     if (!panel.open) sound.play('panelOpen');
-    if (!panel.open || state.item !== item) panel.show(findItem(island, item)!);
+    if (!panel.open || state.item !== item) panel.show(findItem(island, item)!, island);
   } else {
     if (panel.open) hidePanel();
     openIsland(island);
@@ -391,6 +391,19 @@ function updateHint() {
   hint.update(text, p.x, p.y);
 }
 
+/** The controls line has done its job once the visitor has walked a little: it tucks away, and returns over the dock on hover or focus. */
+let walked = 0;
+let lastAt: { x: number; z: number } | null = null;
+function noteWalking() {
+  if (!player || walked > 2) return;
+  const { x, z } = player.position;
+  if (lastAt) walked += Math.min(0.5, Math.hypot(x - lastAt.x, z - lastAt.z));
+  lastAt = { x, z };
+  if (walked <= 2) return;
+  navEl.classList.add('learned');
+  measureChrome();
+}
+
 /** E, Enter on the world, or a tap on the hint. */
 function interact() {
   const r = player?.interact();
@@ -453,6 +466,7 @@ async function boot() {
       labels.place(id, p.x, p.y, floor, headerHeight);
     }
     updateHint();
+    noteWalking();
     fadeEl.style.opacity = String(player?.controller.fadeLevel ?? 0);
     joystick.setAvailable(coarse.matches && !(phoneQuery.matches && note.open));
   };

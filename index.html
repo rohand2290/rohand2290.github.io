@@ -52,10 +52,9 @@
 
         <div id="panel-backdrop" hidden></div>
         <section id="panel" class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title" hidden>
-          <div class="panel-head">
-            <p class="eyebrow" id="panel-eyebrow"></p>
-            <button type="button" class="btn" id="panel-close">Close</button>
-          </div>
+          <button type="button" class="btn" id="panel-close">Close</button>
+          <img class="panel-art" id="panel-art" alt="" width="1280" height="520" />
+          <p class="eyebrow" id="panel-eyebrow"></p>
           <h2 class="panel-title" id="panel-title" tabindex="-1"></h2>
           <div class="prose" id="panel-body"></div>
           <p class="panel-links" id="panel-links"></p>
@@ -63,8 +62,10 @@
       </main>
 
       <nav class="island-nav" aria-label="Islands">
+        <div class="dock">
         <ul id="nav-list"></ul>
-        <p class="hint"><span class="hint-keys">WASD or click to walk · Shift to run · Space to jump · E to read</span><span class="hint-touch">Tap to walk · tap a hint to read</span> · bridge width = how related two areas are</p>
+        <p class="hint"><span class="hint-keys"><kbd>WASD</kbd> or click to walk · <kbd>Shift</kbd> to run · <kbd>Space</kbd> to jump · <kbd>E</kbd> to read</span><span class="hint-touch">Tap to walk · tap a hint to read</span> · bridge width = how related two areas are</p>
+        </div>
       </nav>
       <p class="visually-hidden" id="announcer" aria-live="polite"></p>
     </div>

@@ -103,6 +103,7 @@ export class Note {
 export class Panel {
   readonly el = $('panel');
   private readonly backdrop = $('panel-backdrop');
+  private readonly art = $<HTMLImageElement>('panel-art');
   private readonly eyebrow = $('panel-eyebrow');
   private readonly title = $('panel-title');
   private readonly body = $('panel-body');
@@ -132,7 +133,10 @@ export class Panel {
     return !this.el.hidden;
   }
 
-  show(item: ContentItem) {
+  /** `island` picks the picture at the top (public/notes, drawn by scripts/banner.mjs). */
+  show(item: ContentItem, island: string) {
+    this.art.src = `${import.meta.env.BASE_URL}notes/${island}.webp`;
+    document.body.classList.add('reading');
     this.eyebrow.textContent = item.eyebrow;
     this.title.textContent = item.title;
     this.body.innerHTML = renderBody(item);
@@ -144,6 +148,7 @@ export class Panel {
   }
 
   hide() {
+    document.body.classList.remove('reading');
     this.el.hidden = true;
     this.backdrop.hidden = true;
   }

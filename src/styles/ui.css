@@ -123,9 +123,9 @@ button, a { font: inherit; color: inherit; }
 .label {
   position: absolute;
   left: 0; top: 0;
-  padding: 9px 15px 10px;
+  padding: 7px 12px 8px;
   font-family: var(--font-pixel);
-  font-size: var(--size-ui);
+  font-size: 14px;
   line-height: 1;
   color: var(--text);
   background: var(--key);
@@ -145,7 +145,7 @@ button, a { font: inherit; color: inherit; }
   position: absolute;
   left: 14px; right: 14px;
   bottom: 100%;
-  height: 16px;
+  height: 26px;
   border: solid #8d7f9f;
   border-width: 0 2px;
 }
@@ -252,20 +252,41 @@ button, a { font: inherit; color: inherit; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
 }
 #nav-list {
   list-style: none;
   margin: 0;
-  padding: 7px 7px 10px;
+  padding: 0;
   display: flex;
+  justify-content: center;
   gap: 6px;
   max-width: 100%;
+}
+#nav-list li { flex: 1 1 auto; }
+#nav-list .btn { width: 100%; }
+/* The islands and the controls line share one board. */
+.dock {
+  position: relative;
+  max-width: 100%;
+  padding: 8px 8px 12px;
   background: var(--board);
   border-radius: 14px;
   box-shadow: inset 0 1px 0 var(--line), 0 4px 0 var(--key-side), 0 10px 24px rgba(25, 23, 36, 0.5);
 }
-.hint { margin: 0; padding: 4px 12px; color: var(--text); background: rgba(25, 23, 36, 0.66); border-radius: 8px; text-align: center; }
+.hint { margin: 14px 0 0; padding: 0 8px; font-size: 12px; line-height: 1.7; color: var(--panel-quiet); text-align: center; }
+.hint kbd {
+  padding: 2px 6px 3px;
+  font-family: var(--font-pixel); font-size: 12px; line-height: 1;
+  color: var(--text); background: var(--key);
+  border-radius: 5px; box-shadow: inset 0 1px 0 var(--key-light), 0 2px 0 var(--key-side);
+}
+.learned .hint {
+  position: absolute; left: 50%; bottom: calc(100% + 10px); translate: -50% 0;
+  width: max-content; max-width: calc(100vw - 24px); margin: 0; padding: 6px 14px 8px;
+  background: var(--board); border-radius: 10px;
+  opacity: 0; transition: opacity 0.2s ease;
+}
+.learned .dock:hover .hint, .learned .dock:focus-within .hint { opacity: 1; }
 
 /* ---------- Note card ---------- */
 .note {
@@ -278,7 +299,7 @@ button, a { font: inherit; color: inherit; }
   overflow: auto;
   padding: 24px 28px 28px;
   color: var(--panel-text);
-  background: var(--clouds) bottom / 100% 74px no-repeat, var(--panel-bg);
+  background: var(--panel-bg);
   border: 0;
   border-radius: 16px;
   box-shadow: inset 0 1px 0 var(--line), 0 5px 0 var(--key-side), 0 16px 36px rgba(25, 23, 36, 0.55);
@@ -296,7 +317,7 @@ button, a { font: inherit; color: inherit; }
   }
 }
 
-.note-head, .panel-head {
+.note-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -358,13 +379,14 @@ button, a { font: inherit; color: inherit; }
 .panel {
   position: absolute;
   z-index: 21;
-  top: 24px; right: 24px; bottom: 24px;
+  top: 24px; right: 24px;
+  max-height: calc(100% - 54px);
   width: min(640px, calc(100% - 48px));
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 28px 36px 120px;
+  padding: 0 36px 36px;
   color: var(--panel-text);
-  background: var(--clouds) bottom / 100% 150px no-repeat, var(--panel-bg);
+  background: var(--panel-bg);
   border: 0;
   border-radius: 18px;
   box-shadow: inset 0 1px 0 var(--line), 0 6px 0 var(--key-side), 0 20px 48px rgba(25, 23, 36, 0.6);
@@ -372,7 +394,20 @@ button, a { font: inherit; color: inherit; }
 }
 .panel[hidden] { display: none; }
 @keyframes panel-in { from { opacity: 0; transform: translateX(16px); } }
-.panel-title { font-size: 32px; }
+.panel-title { font-size: 34px; }
+/* The island itself, rendered from the world, sinking into the page. */
+.panel-art {
+  display: block;
+  width: calc(100% + 72px); height: 225px; margin: 0 -36px -20px;
+  object-fit: cover; object-position: 50% 50%;
+  -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent);
+}
+#panel-close { position: sticky; z-index: 1; top: 0; display: flex; width: fit-content; margin: 0 -16px -44px auto; translate: 0 20px; }
+.panel .eyebrow { position: relative; }
+.prose > p:first-child { text-wrap: pretty; color: var(--panel-quiet); }
+.prose > p:first-child strong { color: var(--text); }
+/* One thing to read at a time: the card and the prompt step back behind the open page. */
+.reading .note, .reading .player-hint { visibility: hidden; }
 .prose { font-size: 14px; line-height: 1.6; }
 .prose h3 { font-family: var(--font-pixel); font-weight: 400; font-size: 20px; margin: 28px 0 8px; }
 .prose h4 { font-size: 14px; margin: 20px 0 6px; }
@@ -406,9 +441,10 @@ button, a { font: inherit; color: inherit; }
 
 @media (max-width: 640px) {
   /* One row: the name on the left, then the toggles as icons (their text stays for screen readers). */
-  .site-header { flex-direction: row; padding: 12px var(--gutter) 34px; gap: 8px; background: linear-gradient(rgba(25, 23, 36, 0.94) 50%, transparent); }
-  .site-name { font-size: 26px; }
-  .tagline { position: absolute; top: 64px; margin: 0; font-size: 12px; white-space: nowrap; }
+  .site-header { flex-direction: row; padding: 12px var(--gutter) 32px; gap: 8px; background: linear-gradient(rgba(25, 23, 36, 0.95) 72%, transparent); }
+  .brand { align-self: flex-end; }
+  .site-name { font-size: 27px; line-height: 1; }
+  .tagline { position: absolute; top: 59px; margin: 0; font-size: 12px; white-space: nowrap; }
   .controls { flex-wrap: nowrap; gap: 6px; }
   .controls .btn { min-height: 40px; min-width: 40px; padding: 8px; font-size: 13px; }
   .controls button .txt {
@@ -416,7 +452,7 @@ button, a { font: inherit; color: inherit; }
   }
   .controls .btn-resume { padding: 8px 11px; }
   .label { padding: 6px 9px 7px; font-size: 13px; }
-  .label::before { height: 9px; left: 10px; right: 10px; }
+  .label::before { height: 14px; left: 10px; right: 10px; }
   /* The islands become a tab bar. */
   .island-nav {
     padding: 6px 8px calc(8px + env(safe-area-inset-bottom)); gap: 4px;
@@ -424,7 +460,8 @@ button, a { font: inherit; color: inherit; }
     border-radius: 18px 18px 0 0;
     box-shadow: inset 0 1px 0 var(--line), 0 -8px 24px rgba(25, 23, 36, 0.4);
   }
-  #nav-list { width: 100%; gap: 2px; padding: 0; background: none; box-shadow: none; }
+  .dock { width: 100%; padding: 0; background: none; box-shadow: none; }
+  #nav-list { width: 100%; gap: 2px; }
   #nav-list li { flex: 1 1 0; }
   #nav-list .btn {
     width: 100%; min-height: 52px; padding: 6px 0; gap: 5px;
@@ -434,7 +471,8 @@ button, a { font: inherit; color: inherit; }
   }
   #nav-list .btn:active, #nav-list .btn[aria-current='true'] { background: var(--key); box-shadow: none; }
   #nav-list .ico { width: 24px; height: 24px; }
-  .hint { font-size: 11px; padding: 0 8px; background: none; color: var(--panel-quiet); }
+  .hint { margin-top: 4px; font-size: 11px; line-height: 1.45; padding: 0 8px; text-wrap: balance; }
+  .learned .hint { display: none; } /* gives the room back to the islands */
 
   /* Notes become a bottom sheet that sits on top of the nav row. */
   .note {
@@ -449,7 +487,9 @@ button, a { font: inherit; color: inherit; }
   @keyframes sheet-in { from { transform: translateY(40px); opacity: 0; } }
   .note-summary { font-size: 14px; }
 
-  .panel { inset: 0; width: 100%; border-radius: 0; padding: 20px var(--gutter) 130px; }
+  .panel { inset: 0; width: 100%; max-height: none; border-radius: 0; padding: 0 var(--gutter) 40px; }
+  .panel-art { width: calc(100% + 2 * var(--gutter)); height: 230px; margin: 0 calc(-1 * var(--gutter)) -16px; }
+  #panel-close { top: 0; margin-right: 0; translate: 0 14px; }
   .panel-title { font-size: 26px; }
 }
 
