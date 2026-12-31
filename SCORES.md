@@ -7,7 +7,7 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 | 1 | Mushrooms, lighthouse roof, rocks | 4.8 | 7.1 | 1 | 0 | open |
 | 2 | Clouds and sky | 5.5 | 7.1 | 1 | 0 | open |
 | 3 | Light, shadow, color separation | 6.0 | 7.2 | 2 | 0 | open |
-| 4 | Water, waterfalls, puddles, rain | 5.2 | 6.9 | 3 | 0 | open |
+| 4 | Water, waterfalls, puddles, rain | 5.2 | 6.9 | 4 | 0 | parked |
 | 5 | Island composition, props, focal points | 6.3 | 7.3 | 1 | 0 | open |
 | 6 | Player, creatures, motion | 4.5 | 7.3 | 1 | 0 | open |
 | 7 | Interface and phones | 6.2 | 7.6 | 2 | 0 | open |
@@ -148,3 +148,13 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 - JS 251.7 KB gzipped.
 - Before set `shots/r10`, accepted set `shots/r11` (all views).
 - Next round: area 4 (6.9) is now the lowest. It is water's fourth and last round before parking. The whole-site check follows it, after round 12.
+
+### Round 12: area 4, water, waterfalls, puddles, rain. Rejected and reverted. Area parked.
+
+- Tried: mirror hits only where the ray really crosses a surface, shaded undersides, brighter sky in reflections, crisper and darker puddles, lumpy foam over the lip with each strand paling at its own distance.
+- Critic: new 6.4, old 6.9, "narrowly". It could not judge flow, looping, shimmer, rain rhythm, or clear-weather water up close.
+- Why it lost: the foam read as smeared white blobs with a hooked loop, and the crisper puddles as flat grey-blue cut-outs. It did prefer the new main Campus puddle, with its lit windows and sky.
+- What is holding the area back, in the accepted version: (1) `flow`: the main Campus puddle still shows a flat mauve slab beside a dark block. (2) `flow`, `fallclose`: stream turns to fall along a nearly straight line, with no thickness, curl or foam. (3) `labclose`, `fallclose`, `pondclose-phone`: small puddles are faint, lawn-colored outlines. The last two pull against each other: every fix so far has swung from too faint to too cut-out.
+- Cause of (1), found this round: the mirror counts a ray as hitting the umbrella when it passes behind it. The fix is one check after the ray closes in (`if (q.z - depth > 0.0005) continue;` in MIRROR, `postfx.ts`).
+- If this area is reopened: take only that mirror fix, keep the accepted soft puddle edges, give small puddles a weaker sky sheen, and leave the lip alone unless it gets real geometry.
+- The rejected change is in `shots/r12/rejected-water.patch` (git-ignored). The accepted set is still `shots/r11` (all views).
