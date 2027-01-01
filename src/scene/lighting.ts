@@ -22,6 +22,7 @@ import {
 } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { mix, palette, rosePine as rp } from '../palette';
+import { MAX_TRAILS, TRAIL_HALF } from '../world/trails';
 
 /**
  * How the world is lit, in soft cel shading. One low golden sun lights surfaces in three clean tones
@@ -75,7 +76,9 @@ export const world = {
   uShafts: { value: 1 },
   uShadow: { value: null as Texture | null },
   uShadowMat: { value: new Matrix4() },
-  /** r: surface height, g: tight contact shade, b: wide contact shade, a: distance inside water. */
+  /** Distance inside the nearest trail. */
+  uTrailMap: { value: null as Texture | null },
+  /** r: surface height (the rain's splashes use it), g: tight contact shade, b: wide contact shade, a: distance inside water. */
   uGroundMap: { value: null as Texture | null },
   uGroundRect: { value: new Vector4() },
   /** Lamps: xyz + reach, and linear color. */
@@ -94,6 +97,8 @@ export const world = {
   uPuddles: { value: vec4s(MAX_PUDDLES) },
   /** Streams: each piece's ends (x, z, x, z), then its half-width and distance from the source. */
   uStreams: { value: vec4s(MAX_STREAMS) },
+  /** Trails: world x, z of each end. */
+  uTrails: { value: vec4s(MAX_TRAILS) },
   uStreamInfo: { value: Array.from({ length: MAX_STREAMS }, () => new Vector2()) },
 };
 
@@ -198,6 +203,9 @@ varying vec3 vPos;
 varying vec3 vNormal;
 varying vec3 vAlbedo;
 flat varying int vIsland;
+#ifdef GRASS
+varying vec2 vBlade; // how far up a blade, and how hard the gust is on it
+#endif
 #ifdef TERRAIN
 attribute float aFade;
 varying float vFade;
@@ -252,8 +260,13 @@ void main() {
   float gust = 0.55 + 0.45 * sin(uTime * 0.5 + wp.x * 0.12 - wp.z * 0.1);
   float w = sin(uTime * 1.9 + wp.x * 0.9 + wp.z * 0.6) + 0.4 * sin(uTime * 4.3 + wp.x * 2.3);
   #if SWAY == 1
-  float give = position.y * 0.09;
-  vPos.y = wp.y - position.y * 0.2; // shade a blade like the ground under it
+  // Waves of wind run over the lawns: blades lie down together and show their pale backs.
+  vec2 root = m[3].xz;
+  float front = dot(root, vec2(-0.5, 0.27)) + 0.5 * sin(dot(root, vec2(0.35, 0.6)));
+  float wave = smoothstep(0.25, 1.0, sin(front * 1.5 - uTime * 1.25)) * (0.55 + 0.45 * sin(front * 0.31 - uTime * 0.3));
+  float give = position.y * (0.06 + 0.12 * wave);
+  vPos = vec3(root.x, m[3].y + 0.03, root.y); // shade a blade like the ground under it
+  vBlade = vec2(position.y, wave);
   #else
   float give = clamp((wp.y - uTops[vIsland]) / 6.0, 0.0, 1.0) * 0.1;
   #endif
@@ -279,6 +292,7 @@ uniform float uShafts;
 uniform highp sampler2DShadow uShadow;
 uniform mat4 uShadowMat;
 uniform sampler2D uGroundMap;
+uniform sampler2D uTrailMap;
 uniform vec4 uGroundRect;
 uniform float uTops[${MAX_ISLANDS}];
 uniform vec4 uLampPos[${MAX_ISLANDS * LAMPS}];
@@ -409,12 +423,27 @@ varying vec3 vNormal;
 varying vec3 vAlbedo;
 flat varying int vIsland;
 uniform float uGlow;
+#ifdef GRASS
+varying vec2 vBlade;
+#endif
+/** Drifts of cooler and warmer green over the lawns. Turf and blades share them, so they blend. */
+vec3 meadow(vec2 p, float stroke) {
+  float sweep = vnoise(p * 0.3 + 5.0) + stroke * 0.05;
+  return mix(vec3(0.74, 0.94, 1.02), vec3(1.42, 1.2, 0.74), smoothstep(0.36, 0.5, sweep) * 0.5 + smoothstep(0.56, 0.7, sweep) * 0.5);
+}
+/** World units inside the water's edge (negative on land), from the baked shoreline map. */
+float shore(vec2 p) { return texture2D(uGroundMap, (p - uGroundRect.xy) * uGroundRect.z).a; }
+/** Rain stands in the dips of the lawn, clear of the ponds and of anything built. They dry up when it clears. */
+float dipAt(vec2 p) { return vnoise(p * 0.44 + 9.0) * 0.86 + vnoise(p * 1.5 + 4.0) * 0.14 + 1.2 * (uWet - 1.0); }
+float trailAt(vec2 p) { return texture2D(uTrailMap, (p - uGroundRect.xy) * uGroundRect.z).r; }
+float standing(vec2 p, float dip, float pd) {
+  vec4 g = texture2D(uGroundMap, (p - uGroundRect.xy) * uGroundRect.z);
+  return smoothstep(0.75, 0.785, dip) * smoothstep(-0.45, -0.7, pd) * smoothstep(0.35, 0.2, g.g) * smoothstep(0.1, -0.2, trailAt(p));
+}
 #ifdef TERRAIN
 varying float vFade;
 uniform vec4 uStreams[${MAX_STREAMS}];
 uniform vec2 uStreamInfo[${MAX_STREAMS}];
-/** World units inside the water's edge (negative on land), from the baked shoreline map. */
-float shore(vec2 p) { return texture2D(uGroundMap, (p - uGroundRect.xy) * uGroundRect.z).a; }
 /** Moving water: how strongly a stream runs here, and its broken white threads. */
 vec2 current(vec2 p) {
   float best = 0.12;
@@ -468,7 +497,7 @@ void main() {
   // The level lawn is one surface: thin, slightly tilted triangles in it would catch the light as slivers.
   n = normalize(mix(n, vec3(0.0, 1.0, 0.0), (1.0 - smoothstep(0.12, 0.3, abs(h))) * step(0.6, n.y)));
   #endif
-  vec3 albedo = vAlbedo;
+  vec3 albedo = clamp(vAlbedo, 0.0, 2.0);
   float ao = contact(vPos, n, h);
   float up = smoothstep(0.35, 0.75, n.y);
 
@@ -493,24 +522,35 @@ void main() {
   wet *= 0.4;
   #endif
 
+  #ifdef GRASS
+  if (h < 0.1 && standing(vPos.xz, dipAt(vPos.xz), shore(vPos.xz)) > 0.15) discard; // under water: blades would tear up its reflections
+  vec2 blade = clamp(vBlade, 0.0, 1.0);
+  albedo *= meadow(vPos.xz, stroke) * 0.86 * (0.96 + 0.3 * blade.x * blade.x + 0.45 * blade.x * blade.y);
+  #endif
+
   #ifdef TERRAIN
   float lawn = up * step(-0.9, h);
   // Rain lies on the turf in a broken film. It is too rough to mirror, but lamps streak in it.
   float film = smoothstep(0.42, 0.72, vnoise(vPos.xz * 0.75 + 3.0) * 0.7 + vnoise(vPos.xz * 2.6) * 0.3);
   reflective = mix(reflective, uWet * (0.02 + 0.07 * film), lawn);
   // Grass: soft drifts of lighter growth. Rock: faint level strata.
-  float sweep = vnoise(vPos.xz * 0.3 + 5.0);
-  albedo = mix(albedo * (0.86 + 0.24 * smoothstep(0.4, 0.55, vnoise(vec2(vPos.y * 2.0 + broad, 4.0)))),
-    albedo * mix(vec3(0.66, 0.9, 1.12), vec3(1.5, 1.2, 0.74), smoothstep(0.38, 0.47, sweep + stroke * 0.05) * 0.5 + smoothstep(0.58, 0.67, sweep + stroke * 0.05) * 0.5), lawn);
+  // Each face of the rock has its own layers, and a worn, paler brow.
+  float layer = vnoise(vec2(vPos.y * 1.6 + broad * 0.7 + (n.x * 3.1 - n.z * 2.3), 4.0));
+  albedo = mix(albedo * (0.95 + 0.1 * smoothstep(0.4, 0.55, layer)) * (1.0 + 0.4 * smoothstep(-1.15, -0.5, h)) * (1.0 + stroke * 0.2),
+    albedo * meadow(vPos.xz, stroke) * 0.86, lawn); // the soil shows a little between the blades
   albedo *= 0.78; // soaked ground is darker than its dry color
+  // Trails: trodden earth with a soft, uneven edge, paler down the middle.
+  float trail = trailAt(vPos.xz) + (vnoise(vPos.xz * 1.9 + 2.0) - 0.5) * 0.3 + (vnoise(vPos.xz * 7.0) - 0.5) * 0.08;
+  float worn = smoothstep(0.02, 0.14, trail) * lawn;
+  albedo = mix(albedo, vec3(0.17, 0.126, 0.13) * (0.82 + 0.3 * smoothstep(0.15, 0.4, trail) + 0.12 * stroke), worn);
   float pd = -2.0;
   vec2 run = vec2(0.0);
   float puddle = 0.0;
   if (lawn > 0.02 && h < 0.2) { // streams run on down the lip, under the head of the fall
     pd = shore(vPos.xz);
-    // Rain stands in the dips of the lawn: clear, flat and shallow, with the turf showing through.
-    float dip = vnoise(vPos.xz * 0.44 + 9.0) * 0.86 + vnoise(vPos.xz * 1.5 + 4.0) * 0.14 + 1.2 * (uWet - 1.0); // they dry up when it clears
-    float stand = smoothstep(0.75, 0.785, dip) * smoothstep(-0.45, -0.7, pd) * smoothstep(-0.12, -0.04, h) * smoothstep(0.35, 0.2, texture2D(uGroundMap, (vPos.xz - uGroundRect.xy) * uGroundRect.z).g);
+    // Standing rain is clear, flat and shallow, with the turf showing through.
+    float dip = dipAt(vPos.xz);
+    float stand = standing(vPos.xz, dip, pd) * smoothstep(-0.12, -0.04, h);
     float shelf = smoothstep(0.6, 0.76, dip) * (1.0 - stand);
     albedo *= 1.0 - 0.1 * shelf;
     albedo = mix(albedo, albedo * 0.5 + vec3(0.02, 0.06, 0.085), stand);
@@ -560,11 +600,16 @@ void main() {
   // Cloud light caught by the rock, strongest under the lip: this is what cuts each island out of the sky.
   float turf = smoothstep(-0.02, 0.04, vAlbedo.g - vAlbedo.b); // the grassy lip, not the rock
   col += albedo * mix(vec3(0.62, 0.72, 1.0), vec3(0.5, 0.42, 0.3), turf) * (1.0 - lawn) * (0.08 + 0.55 * exp(min(h, 0.0) * 0.9));
-  col += albedo * uKey * tone(max(dot(n, uKeyDir), 0.0)) * (1.0 - lawn) * (1.0 - turf) * 0.5; // the sun's side of the rock stands clear of the other
-  col += albedo * uRim * turf * (1.0 - up) * 0.9; // the sod's cut edge, a light line round the lawn
+  col += albedo * uKey * tone(max(dot(n, uKeyDir), 0.0)) * (1.0 - lawn) * (1.0 - turf) * 0.42; // the sun's side of the rock stands clear of the other
+  float stone = (1.0 - lawn) * (1.0 - turf);
+  col += uRim * stone * 0.16 * smoothstep(0.35, 0.8, dot(n, normalize(vec3(-1.0, 0.1, 0.4)))) * smoothstep(-2.6, -0.5, h); // gold along the faces turned to the sun
+  col += albedo * vec3(0.5, 0.62, 1.0) * stone * 0.3 * smoothstep(-1.2, -3.5, h) * smoothstep(0.1, -0.6, n.y); // and cool light off the clouds below
+  col += albedo * uRim * turf * (1.0 - up) * 0.3; // the sod's cut edge
+  col *= 1.0 - 0.3 * turf * (1.0 - lawn) * smoothstep(-0.1, -0.5, h); // in the shade of the grass that hangs over it
   col *= 1.0 + 0.16 * lawn;
   #endif
   // Lit surfaces stop short of glowing; only lamps and screens bloom.
+  if (any(isnan(col)) || any(isinf(col))) col = albedo; // the thinnest blades can push a value out of range
   float peak = max(col.r, max(col.g, col.b));
   if (peak > 0.55) col *= (0.55 + 0.27 * (1.0 - exp(-(peak - 0.55) / 0.27))) / peak;
   col = air(col, vPos, h);
@@ -606,6 +651,7 @@ export function litMaterial(o: LitOptions = {}): ShaderMaterial {
   };
   if (o.box) defines.BOX = '';
   if (o.terrain) defines.TERRAIN = '';
+  if (o.sway === 'grass') defines.GRASS = '';
   if (o.sway) defines.SWAY = o.sway === 'grass' ? '1' : '2';
   if (o.round) defines.ROUND = o.round.toFixed(2);
   if (o.round && o.glow) defines.UNSHADED = ''; // mushroom caps are lit from within: no shadow lies on them
@@ -696,6 +742,21 @@ void main() {
   gl_FragColor = vec4(heightAt(tAll, vUv), tight / 48.0, wide / 48.0, water);
 }`;
 
+const TRAILS = /* glsl */ `
+uniform vec4 uRect;
+uniform vec4 uTrails[${MAX_TRAILS}];
+varying vec2 vUv;
+void main() {
+  vec2 p = uRect.xy + vUv / uRect.z;
+  float trail = -2.0;
+  for (int i = 0; i < ${MAX_TRAILS}; i++) {
+    vec2 a = uTrails[i].xy, ab = uTrails[i].zw - a;
+    float l = dot(ab, ab);
+    if (l > 0.0) trail = max(trail, ${TRAIL_HALF} - length(p - a - ab * clamp(dot(p - a, ab) / l, 0.0, 1.0)));
+  }
+  gl_FragColor = vec4(trail, 0.0, 0.0, 1.0);
+}`;
+
 /**
  * Draws the shadow map and the ground map. Call once, with only the static world in the scene.
  * `terrain` is left out of the contact shade so the lawns don't darken themselves.
@@ -742,6 +803,18 @@ export function bakeLighting(renderer: WebGLRenderer, scene: Scene, terrain: Obj
   renderer.setRenderTarget(ground);
   quad.render(renderer);
   world.uGroundMap.value = ground.texture;
+  const worn = new WebGLRenderTarget(size, size, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
+  (quad.material as ShaderMaterial).dispose();
+  quad.material = new ShaderMaterial({
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: TRAILS,
+    uniforms: { uRect: world.uGroundRect, uTrails: world.uTrails },
+    blending: NoBlending,
+    depthTest: false,
+  });
+  renderer.setRenderTarget(worn);
+  quad.render(renderer);
+  world.uTrailMap.value = worn.texture;
 
   // Shadow map: from the key light, fitted to the islands.
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;

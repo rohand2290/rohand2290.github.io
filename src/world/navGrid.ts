@@ -22,7 +22,7 @@ export interface Point3 {
 const BODY_HALF = 0.4;
 
 /** Ground footprint (width along x, depth along z) of each prop type that the character can't walk through. */
-function propFootprint(p: PropSpec): [number, number] | null {
+export function propFootprint(p: PropSpec): [number, number] | null {
   switch (p.type) {
     case 'brick-building':
       return [5.9, 2.9];
@@ -84,6 +84,9 @@ export const GRAPH_NODES: [number, number, number][] = [
   [1.25, 2.7, 0.62],
   [3.2, -3.3, 0.6],
 ];
+
+/** Which of them the glowing roots join. */
+export const GRAPH_EDGES: [number, number][] = [[0, 1], [0, 2], [0, 3], [1, 3], [1, 4], [2, 3], [3, 4]];
 
 interface Rect {
   x: number;

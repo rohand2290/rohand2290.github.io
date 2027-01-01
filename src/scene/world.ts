@@ -18,6 +18,8 @@ import { Rain, type RainMode } from '../weather/rain';
 import { IsoCamera, ISO_RIGHT, ISO_UP, screenPlaneBounds, type ScreenRect } from './camera';
 import { BridgeDip, buildBridges, type BridgeRecord } from './bridges';
 import { growFoliage } from './foliage';
+import { findTrails, MAX_TRAILS, trailPieces } from '../world/trails';
+import { layStones } from './props/scenery';
 import { Gulls } from './gulls';
 import { PuddleFish } from './fish';
 import { StepCat } from './cat';
@@ -154,7 +156,10 @@ export class World {
 
     // Waterfalls add their spring stones to the solid batch, so they go in before it's built.
     this.waterfalls = new Waterfalls(opts.spec.islands, this.islands, this.lights, solid);
-    const grass = growFoliage(opts.spec, this.islands, solid, opts.isPhone);
+    const trails = findTrails(opts.spec);
+    trailPieces(trails).slice(0, MAX_TRAILS).forEach((piece, i) => shared.uTrails.value[i].set(...piece));
+    for (const spec of opts.spec.islands) layStones(spec, trails.get(spec.id) ?? [], solid);
+    const grass = growFoliage(opts.spec, this.islands, trails, solid, opts.isPhone);
 
     const solids = solid.build((shape) => litMaterial({ box: shape === 'cube', vertexColors: isForm(shape) }));
     this.bridgeDip = new BridgeDip(this.bridges, solids.cubes);

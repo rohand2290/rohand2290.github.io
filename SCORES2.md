@@ -8,7 +8,7 @@ The Zelda reference images sit in `references/` itself (the four `.jpg` files), 
 | 1. Quire | kept, 6.0 (was 5.2) |
 | 2. Shading and light | kept, 6.2 (was 4.8) |
 | 3. Framing and sky | kept, 6.3 (was 4.8) |
-| 4. Land | |
+| 4. Land | kept, 6.7 (was 5.3) |
 | 5. Grove and Campus | |
 | 6. Arcade, Lab and Lighthouse | |
 | 7. Water | |
@@ -73,3 +73,24 @@ Last critic, new version: shape 6, shading 6, light 6.5, color 6, composition 7,
 - After the last critic, one change nobody has judged: a darker, cooler storm haze and more solid islets, for flaws 1 and 3.
 - Grayscale: all five islands can be found in the storm, but less cleanly than against the old dark sky. Clear evening is the stronger of the two.
 - Before `shots/s2-3-before`, after `shots/s2-3c` (the last change shows in `shots/s2-4-before`). JS 264 KB gzipped.
+
+## Round 4: Land. Kept.
+
+- Lawns are covered in layered clumps of grass with lighter tips, short in the open and gathering into tall drifts. Waves of wind bend and lighten them. Flowers grow in beds of one color.
+- A worn earth trail with stepping stones runs from every bridge toward the island's main object, found on the walking grid so it fits both layouts. It replaces the hand-laid paths.
+- Cliffs are broad faces that step in and out, in place of a patchwork of triangles. Lawns roll over a grassy lip.
+- Fixed on the way: rain splashes that I had put at the wrong height, black pixels in the grass, trails that were cut off on the last island. Four new tests cover the trails.
+
+| Blind critic | Old | New | Winner |
+| --- | --- | --- | --- |
+| 1 | 5.7 | 6.3 | new, clearly |
+| 2 | 5.4 | 6.4 | new, clearly |
+| 3 | 5.3 | 6.7 | new, clearly |
+
+Last critic, new version: shape 6.5, shading 6.5, light 6.5, color 6.5, composition 7, wonder 7. No score reached 8; the three tries are used.
+
+- Flaws left: (1) rock faces meet at hard vertical seams. (2) Undersides are flat and murky. (3) Grass is still even and spiky in places, and back slopes stay one dark green. Also: the back-left rim has a hard fold, and puddles look like decals (round 7).
+- After the last critic, one change nobody has judged, for flaws 1 and 2: rounder corners between rock faces, a gold edge toward the sun and cool light from below.
+- Grayscale: all five tops read in both weathers. The Lab's and Arcade's back edges and all undersides are weakest in the storm.
+- Before `shots/s2-4-before`, after `shots/s2-4c` (the last change shows in `shots/s2-5-before`). JS 267 KB gzipped.
+- To check on real devices: this adds far more grass. If walking around Campus stutters on a phone, thin the grass first (`step` in `src/scene/foliage.ts`).

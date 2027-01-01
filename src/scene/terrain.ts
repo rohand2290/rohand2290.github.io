@@ -33,10 +33,14 @@ export class TerrainBatch {
   private readonly fade: number[] = [];
   /** Height of the island currently being built; the depth fade is measured down from it. */
   top = 0;
-  /** While set, triangles are turf: their normals are blended at shared corners, so lawns roll instead of showing facets. */
-  soft = false;
+  /** Triangles in the same group blend their normals at shared corners, so turf rolls instead of showing facets. */
+  group = '';
+  /** While set, all triangles with this name share one normal, so they read as a single broad face of rock. */
+  plane = '';
   private readonly softAt = new Map<string, Vector3>();
   private readonly softKeys: (string | null)[] = [];
+  /** For rock: the same corners blended across faces, which rounds the edges between them. */
+  private readonly roundKeys: (string | null)[] = [];
 
   /** Adds a flat-shaded triangle. */
   tri(a: Vector3, b: Vector3, c: Vector3, color: Color) {
@@ -44,12 +48,14 @@ export class TerrainBatch {
     tB.subVectors(c, a);
     tN.crossVectors(tA, tB);
     if (tN.lengthSq() < 1e-10) return;
-    const face = this.soft ? tN.clone() : null; // its length weighs it by area
+    const face = this.plane || this.group ? tN.clone() : null; // its length weighs it by area
     tN.normalize();
     for (const v of [a, b, c]) {
-      const key = face && `${v.x.toFixed(3)},${v.y.toFixed(3)},${v.z.toFixed(3)}`;
+      const key = face && (this.plane || `${this.group} ${v.x.toFixed(3)},${v.y.toFixed(3)},${v.z.toFixed(3)}`);
       this.softKeys.push(key);
-      if (key && face) this.softAt.set(key, (this.softAt.get(key) ?? new Vector3()).add(face));
+      const round = face && this.plane ? `rock ${v.x.toFixed(3)},${v.y.toFixed(3)},${v.z.toFixed(3)}` : null;
+      this.roundKeys.push(round);
+      for (const k of [key, round]) if (k && face) this.softAt.set(k, (this.softAt.get(k) ?? new Vector3()).add(face));
       this.pos.push(v.x, v.y, v.z);
       this.nor.push(tN.x, tN.y, tN.z);
       this.col.push(color.r, color.g, color.b);
@@ -60,7 +66,9 @@ export class TerrainBatch {
   build(): Mesh {
     for (const n of this.softAt.values()) n.normalize();
     this.softKeys.forEach((key, i) => {
-      if (key) this.softAt.get(key)!.toArray(this.nor, i * 3);
+      const round = this.roundKeys[i];
+      if (round) tN.copy(this.softAt.get(key!)!).multiplyScalar(0.55).addScaledVector(this.softAt.get(round)!, 0.45).normalize().toArray(this.nor, i * 3);
+      else if (key) this.softAt.get(key)!.toArray(this.nor, i * 3);
     });
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(this.pos), 3));
@@ -111,25 +119,32 @@ function stitch(
   a: Vector3[],
   b: Vector3[],
   color: (i: number) => Color,
+  /** Names the rock face that part i (of `a`) belongs to. */
+  plane?: (i: number) => string,
 ) {
   const n = a.length;
+  const face = (i: number) => (t.plane = plane?.(i) ?? '');
   if (b.length === n) {
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
+      face(i);
       // Rings run counter-clockwise seen from above; `a` sits above / inside `b`.
       t.tri(a[i], a[j], b[j], color(i));
       t.tri(a[i], b[j], b[i], color(i));
     }
+    t.plane = '';
     return;
   }
   const m = b.length; // n / 2
   for (let k = 0; k < m; k++) {
     const a0 = a[2 * k], a1 = a[2 * k + 1], a2 = a[(2 * k + 2) % n];
     const b0 = b[k], b1 = b[(k + 1) % m];
+    face(2 * k);
     t.tri(a0, a1, b0, color(2 * k));
     t.tri(a1, a2, b1, color(2 * k + 1));
     t.tri(a1, b1, b0, color(2 * k + 1));
   }
+  t.plane = '';
 }
 
 export interface TerrainOptions {
@@ -211,41 +226,58 @@ export function buildTerrain(t: TerrainBatch, o: TerrainOptions): TerrainResult 
   const grass = (_k: number, _ring: number) =>
     tint(palette.grassWet, rand, 0);
   const centerP = at(0, 0, -0.02);
-  t.soft = true;
+  t.group = 'turf';
   for (let k = 0; k < N; k++) t.tri(centerP, interior[0][(k + 1) % N], interior[0][k], grass(k, 0));
   stitch(t, interior[0], interior[1], (k) => grass(k, 1));
   stitch(t, interior[1], interior[2], (k) => grass(k, 2));
   stitch(t, interior[2], mid, (k) => grass(k, 3));
   stitch(t, mid, lip, () => tint(palette.grassWet, rand, 0));
-  t.soft = false;
+  t.group = '';
 
   // ---- Cliffs and underside ----
   // Each ring pulls inward and drops; vertical jitter gives the rock its faceted look.
   const drop = (k: number) => dropNoise(angles[k]);
-  const ring = (src: Vector3[], scale: number, depth: number, jitterY: number, step = 1) => {
+  const ring = (src: Vector3[], scale: number, depth: number, jitterY: number, step = 1, shape?: (k: number) => number) => {
     const out: Vector3[] = [];
     for (let k = 0; k < src.length; k += step) {
       const θ = angles[k];
-      const r = rim[k].outer * scale * (0.96 + rand() * 0.08);
+      const jag = rand();
+      const r = rim[k].outer * scale * (shape ? 0.84 + 0.19 * shape(k) : 0.96 + jag * 0.08);
       out.push(at(θ + (rand() * 2 - 1) * 0.02, r, -depth - drop(k) * jitterY - (rand() * 2 - 1) * jitterY * 0.4));
     }
     return out;
   };
+  // The rock is cut in broad faces, each four to seven samples wide. The lower ones sit across the joints of the upper.
+  const faces = (seed: number) => {
+    const of: number[] = [];
+    for (let id = 0; of.length < N; id++) {
+      const wide = 4 + 2 * Math.floor(Math.abs(Math.sin(c.x * 1.7 + c.z * 2.3 + id * 12.9 + seed)) * 1.99);
+      for (let i = 0; i < wide && of.length < N; i++) of.push(N - of.length < 4 && id ? of[of.length - 1] : id);
+    }
+    return (k: number) => of[(k + seed * 2) % N];
+  };
+  const brow = faces(0), upper = faces(1), lower = faces(2);
+  /** How far a face stands out (1) or sits back (0). */
+  const proud = (face: number, seed: number) => Math.abs(Math.sin(face * 7.3 + c.x * 0.9 + c.z * 1.3 + seed * 4.1));
   const sod = ring(lip, 1.0, 0.45, 0.12);
-  const cliff1 = ring(lip, 0.99, 1.7, 0.5);
-  const cliff2 = ring(lip, 0.92, 3.0, 0.7, 2);
+  const cliff1 = ring(lip, 1.0, 1.5, 0.55, 1, (k) => proud(brow(k), 1));
+  const cliff2 = ring(lip, 0.92, 3.0, 0.7, 2, (k) => proud(upper(k), 2));
   const under1 = ring(lip, 0.68, 4.1, 0.6, 2);
   const under2 = ring(lip, 0.36, 5.1, 0.5, 4);
 
+  const name = (band: string, face: number) => `${c.x},${c.z} ${band}${face}`;
   const dirtLit = palette.dirtLit;
-  stitch(t, lip, sod, () => tint(palette.grassWet, rand, 0.05, dirtLit, 0.35));
-  stitch(t, sod, cliff1, () => tint(dirtLit, rand, 0.06));
-  stitch(t, cliff1, cliff2, () => tint(dirtLit, rand, 0.06, palette.dirtShadow, 0.2));
-  stitch(t, cliff2, under1, () => tint(dirtLit, rand, 0.06, palette.dirtShadow, 0.45));
-  stitch(t, under1, under2, () => tint(palette.dirtShadow, rand, 0.06, palette.bark, 0.2));
+  const rock = (toward: string, k: number) => tint(dirtLit, rand, 0, toward, k);
+  t.group = 'sod';
+  stitch(t, lip, sod, () => tint(palette.grassWet, rand, 0, dirtLit, 0.12));
+  t.group = '';
+  stitch(t, sod, cliff1, () => rock(dirtLit, 0), (k) => name('a', brow(k)));
+  stitch(t, cliff1, cliff2, () => rock(palette.dirtShadow, 0.15), (k) => name('m', upper(k)));
+  stitch(t, cliff2, under1, () => rock(palette.dirtShadow, 0.4), (k) => name('b', lower(k * 2)));
+  stitch(t, under1, under2, () => rock(palette.dirtShadow, 0.8), (k) => name('b', lower(k * 2)));
   const apex = at(rand() * Math.PI * 2, rand() * 0.6, -TERRAIN_DEPTH + rand() * 0.4);
   for (let k = 0; k < under2.length; k++) {
-    t.tri(under2[k], under2[(k + 1) % under2.length], apex, tint(palette.dirtShadow, rand, 0.06, palette.bark, 0.35));
+    t.tri(under2[k], under2[(k + 1) % under2.length], apex, tint(palette.dirtShadow, rand, 0, palette.bark, 0.3));
   }
 
   const rimAt = (θ: number): RimSection => {

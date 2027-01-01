@@ -8,7 +8,7 @@ import type { LightRig } from '../../weather/lights';
 import { bench, blossomTree, boulders, cottage, crates, lampPost, lookout, marquee, path, pine, plaza, rowboat, shrubs, stringLights, vending } from './scenery';
 import { readingDesk } from './readingDesk';
 import { pond, stream } from './water';
-import { GRAPH_NODES, groveShroom } from '../../world/navGrid';
+import { GRAPH_EDGES, GRAPH_NODES, groveShroom } from '../../world/navGrid';
 
 export interface PropContext {
   solid: VoxelBatch;
@@ -416,7 +416,6 @@ const GROVE_COMPANIONS: [number, number, number][][] = [
 ];
 
 // Mycelium threads that link the mushrooms underground: the Grove's graph edges.
-const GRAPH_EDGES: [number, number][] = [[0, 1], [0, 2], [0, 3], [1, 3], [1, 4], [2, 3], [3, 4]];
 
 /** A glowing root thread from a to b, wandering a little, with short side hairs and a few sparks. */
 function mycelium(ctx: PropContext, a: Vector3, b: Vector3, seed: number) {

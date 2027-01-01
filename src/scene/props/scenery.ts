@@ -1,6 +1,8 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { mix, palette, propColors, rosePine as rp } from '../../palette';
-import type { PropSpec } from '../../content/types';
+import type { IslandSpec, PropSpec } from '../../content/types';
+import { propFootprint } from '../../world/navGrid';
+import type { Trail } from '../../world/trails';
 import { boulder, type VoxelBatch } from '../voxels';
 import type { PropContext } from './index';
 
@@ -104,27 +106,35 @@ export function bench(ctx: PropContext, p: Vector3, spec: PropSpec) {
   }
 }
 
-/** Stepping stones along a line of [x, z] points relative to `at`. */
-export function path(ctx: PropContext, p: Vector3, spec: PropSpec) {
-  const pts = (spec.points as [number, number][]) ?? [];
-  const r = rand(p, 3);
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [x0, z0] = pts[i], [x1, z1] = pts[i + 1];
-    const len = Math.hypot(x1 - x0, z1 - z0);
-    const n = Math.max(1, Math.round(len / 0.62));
-    for (let k = 0; k < n; k++) {
-      const u = (k + 0.5) / n;
-      const w = 0.42 + r() * 0.14;
-      turned(
-        ctx.solid.of('octagon'),
-        at(p, x0 + (x1 - x0) * u + (r() - 0.5) * 0.14, 0.02, z0 + (z1 - z0) * u + (r() - 0.5) * 0.14),
-        new Vector3(w, 0.05, w * (0.75 + r() * 0.2)),
-        new Euler(0, r() * 3, 0),
-        mix(stone, rp.rose, 0.12 + r() * 0.12),
-      );
+/** Flat stones set into the trails, with gaps where the ground is paved. They carry on through the streams. */
+export function layStones(island: IslandSpec, trails: Trail[], solid: VoxelBatch) {
+  const [ix, y, iz] = island.position;
+  const r = rand(new Vector3(ix, y, iz), 3);
+  const paved = island.props.filter((p) => p.type === 'plaza').map((p) => [ix + p.at[0], iz + p.at[1], Number(p.w ?? 7) * 0.4 + 0.2, Number(p.d ?? 5) * 0.4 + 0.2]);
+  const ponds = island.props.filter((p) => p.type === 'puddle').map((p) => [ix + p.at[0], iz + p.at[1], Number(p.r ?? 1) + 0.2]);
+  const solidAt = island.props.flatMap((p) => { const f = propFootprint(p); return f ? [[ix + p.at[0], iz + p.at[1], f[0] / 2 + 0.3, f[1] / 2 + 0.3]] : []; });
+  const laid: [number, number][] = [];
+  for (const line of trails) {
+    let along = 0.3;
+    for (let i = 0; i < line.length - 1; i++) {
+      const [x0, z0] = line[i], [x1, z1] = line[i + 1];
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      for (; along < len; along += 0.62 + r() * 0.16) {
+        const u = along / len, x = x0 + (x1 - x0) * u + (r() - 0.5) * 0.18, z = z0 + (z1 - z0) * u + (r() - 0.5) * 0.18;
+        const w = 0.4 + r() * 0.2;
+        if (Math.abs(x - ix) > island.footprint / 2 - 0.1 || Math.abs(z - iz) > island.footprint / 2 - 0.1) continue;
+        if (laid.some(([a, b]) => Math.hypot(a - x, b - z) < 0.52)) continue; // where trails join
+        if ([...paved, ...solidAt].some(([a, b, hw, hd]) => Math.abs(x - a) < hw && Math.abs(z - b) < hd) || ponds.some(([a, b, q]) => Math.hypot(a - x, b - z) < q)) continue;
+        laid.push([x, z]);
+        turned(solid.of('octagon'), new Vector3(x, y + 0.02, z), new Vector3(w, 0.05, w * (0.75 + r() * 0.2)), new Euler(0, r() * 3, 0), mix(stone, rp.rose, 0.12 + r() * 0.12));
+      }
+      along -= len;
     }
   }
 }
+
+/** A `path` prop only adds a trail (see world/trails.ts); the stones are laid with the others. */
+export function path() {}
 
 /** A lamp post with a gold lantern under a little hat. */
 export function lampPost(ctx: PropContext, p: Vector3) {
