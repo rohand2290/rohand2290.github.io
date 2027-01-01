@@ -3,33 +3,8 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { mix, palette, rosePine as rp } from '../palette';
 import { lin, NOISE_GLSL, world } from './lighting';
 
-/**
- * The sky: a vertical gradient, separate banks of cumulus drifting high up with a fainter layer behind, and four rows of
- * a cloud sea under the islands, painted far to near. A row is a line of broad heaps of
- * round heads, so every cloud has a drawn outline; smaller heads crowd its surface. Light comes from
- * the upper left, and each row sinks into mist at its foot, which parts it from the row in front.
- * Alpha carries the thin mist that drifts in front of the islands.
- */
-const FRAG = /* glsl */ `
-varying vec2 vUv;
-uniform float uTime;
-uniform float uAspect;
-uniform vec2 uPan;
-uniform float uClear;
-uniform float uFlash;
-uniform float uFlashX;
-uniform vec3 uFlashColor;
-uniform vec3 uTopCol;
-uniform vec3 uMidCol;
-uniform vec3 uLowCol;
-uniform vec3 uShade;
-uniform vec3 uLit;
-uniform vec3 uGlowCol;
-uniform vec3 uMist;
-uniform vec3 uEdge;
-uniform vec3 uIslet;
-uniform vec3 uLawn;
-${NOISE_GLSL}
+/** The clouds' shapes. Also drawn into the loading page's pictures (scripts/loading-art.mjs). */
+export const CLOUD_GLSL = /* glsl */ `
 /** Distance to the nearest of a scatter of points: inverted, it makes round heads of cloud. */
 float cell(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -69,7 +44,36 @@ float bank(vec2 p, float seed, float gap, float wide) {
   #endif
   return d;
 }
-/** A far-off islet seen from above, like the near ones: an oval lawn with a stand of firs or a round tree, on broken rock
+`;
+
+/**
+ * The sky: a vertical gradient, separate banks of cumulus drifting high up with a fainter layer behind, and four rows of
+ * a cloud sea under the islands, painted far to near. A row is a line of broad heaps of
+ * round heads, so every cloud has a drawn outline; smaller heads crowd its surface. Light comes from
+ * the upper left, and each row sinks into mist at its foot, which parts it from the row in front.
+ * Alpha carries the thin mist that drifts in front of the islands.
+ */
+const FRAG = /* glsl */ `
+varying vec2 vUv;
+uniform float uTime;
+uniform float uAspect;
+uniform vec2 uPan;
+uniform float uClear;
+uniform float uFlash;
+uniform float uFlashX;
+uniform vec3 uFlashColor;
+uniform vec3 uTopCol;
+uniform vec3 uMidCol;
+uniform vec3 uLowCol;
+uniform vec3 uShade;
+uniform vec3 uLit;
+uniform vec3 uGlowCol;
+uniform vec3 uMist;
+uniform vec3 uEdge;
+uniform vec3 uIslet;
+uniform vec3 uLawn;
+${NOISE_GLSL}
+${CLOUD_GLSL}/** A far-off islet seen from above, like the near ones: an oval lawn with a stand of firs or a round tree, on broken rock
  *  that tapers off-center. x: cover, y: how much of it is lawn and leaf rather than rock, z: how lit it is. */
 vec3 islet(vec2 p, float id) {
   float a = hash21(vec2(id, 2.0)), b = hash21(vec2(id, 4.0));

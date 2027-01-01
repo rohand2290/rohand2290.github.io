@@ -269,6 +269,14 @@ export class World {
     this.dirty = true;
   }
 
+  /** The opening move: from a little closer in, back to where the view stands now. */
+  arrive(dur: number) {
+    const to: [number, number, number] = [this.iso.cx, this.iso.cy, this.iso.scale];
+    this.iso.animateTo([to[0], to[1] + 1.2, to[2] * 1.16], 0);
+    this.iso.animateTo(to, dur);
+    this.dirty = true;
+  }
+
   /** Keep the tilt-shift band on a screen height (CSS px from the top). */
   private focusOn(y: number, snap = false) {
     this.fx.setFocus(y / Math.max(1, window.innerHeight), snap);
@@ -537,6 +545,7 @@ export class World {
     );
     mesh.frustumCulled = false;
     mesh.renderOrder = -100;
+    mesh.name = 'sky';
     return mesh;
   }
 

@@ -147,7 +147,7 @@ async function capture({ view, opts, name, shot }) {
   await page.addInitScript(() => (window.__fullQuality = true));
   await page.goto(base + (shot.path ?? '') + (shot.hash ?? ''));
   if (!shot.static) {
-    await page.waitForFunction(() => window.__world && document.querySelector('#world.ready'), null, { timeout: 30000 });
+    await page.waitForFunction(() => window.__world && document.querySelector('#world.ready') && !document.querySelector('#loading'), null, { timeout: 30000 });
     await page.waitForTimeout(1500);
   }
   await shot.act?.(page, view);

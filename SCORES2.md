@@ -16,6 +16,7 @@ The Zelda reference images sit in `references/` itself (the four `.jpg` files), 
 | 9. Interface | kept, 6.6 (was 5.2) |
 | 10. Projects | kept, no visual change to score |
 | Final check | kept, 7.0 (was 6.3) |
+| 11. Loading page | kept, 7.5 against 2.2 |
 
 ## Round 1: Quire. Kept.
 
@@ -237,3 +238,26 @@ Final scores: shape 7, shading 7, light 7, color 7, composition 7, wonder 7. No 
 - Gulls sometimes cross a sign. Bridge planks look loose up close.
 - The long coat hides most of the walk, and the cat mostly sits still.
 - The interface is tidy but less crafted than the world behind it.
+
+## Round 11: Loading page. Kept.
+
+Asked for after the loop. The page used to be an empty purple screen with the header and bar floating on it, then the whole world faded in.
+
+- While it loads: the world's own sky, slightly out of focus, with the name large in the middle and a rope of five lanterns strung between two clouds. A lantern lights for each real step (page, world code, world built, character, first frames drawn).
+- Then the name goes up to the header, the clouds slide off the islands while the camera settles, and the signs and buttons come in last.
+- The pictures come from the real sky (`node scripts/loading-art.mjs`, run it again if the sky changes). Nothing but CSS moves, so it stays smooth while the world is being built.
+- "Plain resume" and the skip link work from the start. Reduced motion gets one short fade. No JavaScript, no WebGL and links straight to a note still work.
+
+| Blind critic | Old | New | Winner |
+| --- | --- | --- | --- |
+| 1 | 2.2 | 6.5 | new, clearly |
+| 2 | 2.3 | 7.5 | new, clearly |
+| 3 | 2.2 | 7.5 | new, clearly |
+
+Last scores: shape 7, shading 7, light 8, color 7, composition 8, wonder 8. Smoothness of the transition, asked separately: 7.
+
+- Fixed between critics: the name crossing the islands, lanterns never all lit, clouds with hard or dark edges, a rope hanging from nothing, clouds dissolving over the Campus, a muddy crossfade, and a white blank tab before the first paint.
+- Flaws left: (1) the sky behind is softer and grayer than the clouds in front, which can look like a low-resolution placeholder. (2) Almost everything is mauve until the islands appear. (3) It costs time: on a simulated 4G connection the islands show at about 2.0 s and everything is in by about 2.7 s, against about 1.1 to 1.4 s before.
+- After the last critic, unjudged: the rope fades before its clouds leave, the islands turn solid faster, and phones held sideways get their own layout.
+- Adds about 60 KB of pictures. JS still about 274 KB gzipped.
+- Before `shots/s2-11-before`, after `shots/s2-11` (films of the page loading, `node scripts/load-shots.mjs`).

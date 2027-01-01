@@ -30,12 +30,9 @@ button, a { font: inherit; color: inherit; }
 #world {
   z-index: 1;
   display: block;
-  opacity: 0;
-  transition: opacity 0.8s ease;
   touch-action: none;
   cursor: grab;
 }
-#world.ready { opacity: 1; }
 #world.dragging { cursor: grabbing; }
 #world.hovering { cursor: pointer; }
 #flash { z-index: 3; background: var(--flash); opacity: 0; pointer-events: none; }

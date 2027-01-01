@@ -4,6 +4,7 @@ import '@fontsource/ibm-plex-mono/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-500.css';
 import './styles/tokens.css';
 import './styles/ui.css';
+import './styles/loading.css';
 
 import { findItem, islandById, itemsByIsland, world as worldContent } from './content/load';
 import { phoneLayout } from './world/layout';
@@ -13,6 +14,7 @@ import { initHeader } from './ui/header';
 import { Labels } from './ui/labels';
 import { PlayerHint } from './ui/playerHint';
 import { Nav } from './ui/nav';
+import { ARRIVAL, light, reveal } from './ui/loading';
 import { Note, Panel } from './ui/note';
 import { parseHash, pushRoute, replaceRoute } from './ui/router';
 import { Keyboard } from './input/keyboard';
@@ -443,11 +445,15 @@ function goToIsland(id: string, viaKeyboard: boolean) {
 }
 
 // ---------- Then the world: three.js loads after the HTML layer is up ----------
+/** Each step lights a lamp on the loading page. */
 async function boot() {
+  void light(1);
   const { createWorld } = await import('./scene/world');
+  await light(2);
   world = createWorld({ canvas, spec: worldSpec, isPhone, reducedMotion: state.reduced, freeRect });
   world.setWeather(state.weather);
   const { Player } = await import('./player/view');
+  await light(3);
   world.addUpdater(() => {
     let [sx, sy] = keyboard.vector();
     let run = keyboard.running;
@@ -461,7 +467,12 @@ async function boot() {
   });
   player = new Player(world, worldSpec, state.reduced);
   player.onFootfall = (surface) => sound.play(surface === 'plank' ? 'stepPlank' : surface === 'puddle' ? 'stepPuddle' : 'stepGrass');
+  await light(4);
+  let drawn = 0, warm = () => {};
+  // The first frames compile the shaders, so they are drawn behind the clouds.
+  const settled = new Promise<void>((done) => (warm = done));
   world.onFrame = () => {
+    if (++drawn === (state.reduced ? 1 : 4)) warm(); // reduced motion draws only what changes
     // A phone's note is a sheet over the nav: signs behind it go, ropes and all.
     const sheet = phoneQuery.matches && note.open ? note.el.offsetHeight : 0;
     const floor = window.innerHeight - Math.max(navHeight, sheet);
@@ -482,7 +493,11 @@ async function boot() {
   };
   world.run();
   if (import.meta.env.DEV) Object.assign(window, { __world: world, __player: player, __strike: () => lightning.strike() });
-  requestAnimationFrame(() => canvas.classList.add('ready'));
+  await Promise.all([settled, document.fonts?.ready]);
+  void light(5);
+  await reveal();
+  canvas.classList.add('ready');
+  if (!state.reduced && !parseHash().island) world.arrive(ARRIVAL);
   applyRoute();
   syncLightning();
 }
