@@ -541,7 +541,7 @@ void main() {
   float lawn = up * step(-0.9, h);
   // Rain lies on the turf in a broken film. It is too rough to mirror, but lamps streak in it.
   float film = smoothstep(0.42, 0.72, vnoise(vPos.xz * 0.75 + 3.0) * 0.7 + vnoise(vPos.xz * 2.6) * 0.3);
-  reflective = mix(reflective, uWet * (0.02 + 0.07 * film), lawn);
+  reflective = mix(reflective, uWet * (0.01 + 0.02 * film), lawn);
   // Grass: soft drifts of lighter growth. Rock: faint level strata.
   // Each face of the rock has its own layers, and a worn, paler brow.
   float layer = vnoise(vec2(vPos.y * 1.6 + broad * 0.7 + (n.x * 3.1 - n.z * 2.3), 4.0));
@@ -561,12 +561,13 @@ void main() {
     float dip = dipAt(vPos.xz) + (vnoise(vPos.xz * 1.1) - 0.5) * 0.3;
     float stand = standing(dip) * smoothstep(-0.12, -0.04, h);
     float shelf = smoothstep(-0.28, 0.0, dip) * (1.0 - stand);
-    albedo *= 1.0 - 0.3 * shelf; // wet grass round the edge
-    albedo = mix(albedo, mix(albedo * 0.62 + vec3(0.012, 0.05, 0.06), vec3(0.03, 0.15, 0.18), smoothstep(0.03, 0.13, dip)), stand);
-    albedo += vec3(0.05, 0.095, 0.095) * 0.6 * stand * smoothstep(0.08, 0.04, dip) * (0.1 + 0.9 * smoothstep(0.4, 0.7, vnoise(vPos.xz * 1.9 + 7.0))); // the skin of the water at its edge
+    float lipped = smoothstep(-0.09, -0.03, dip + (vnoise(vPos.xz * 5.0) - 0.5) * 0.06) * (1.0 - stand);
+    albedo = mix(albedo * (1.0 - 0.25 * shelf), vec3(0.085, 0.075, 0.075), lipped * 0.6); // a thin rim of wet earth, like the ponds'
+    albedo = mix(albedo, mix(vec3(0.05, 0.175, 0.18), vec3(0.035, 0.145, 0.175), smoothstep(0.02, 0.3, dip)), stand);
+    albedo += vec3(0.08, 0.13, 0.13) * stand * smoothstep(0.1, 0.065, dip) * smoothstep(0.03, 0.06, dip) * smoothstep(0.48, 0.62, vnoise(vPos.xz * 1.5 + 7.0)); // the skin of the water at its edge
     m = normalize(mix(m, vec3(0.0, 1.0, 0.0), stand));
     gloss = mix(gloss, 130.0, stand);
-    reflective = max(reflective, stand * 0.36);
+    reflective = max(reflective, stand * 0.2);
     if (pd > -0.7) {
       vec2 e = vec2(0.12, 0.0);
       vec2 inward = vec2(shore(vPos.xz + e.xy) - shore(vPos.xz - e.xy), shore(vPos.xz + e.yx) - shore(vPos.xz - e.yx)) / 0.24;

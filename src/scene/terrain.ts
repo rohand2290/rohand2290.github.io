@@ -197,7 +197,9 @@ export function buildTerrain(t: TerrainBatch, o: TerrainOptions): TerrainResult 
     maxRim = Math.max(maxRim, outer - edge);
     // Back edges (-x, -z, the top of the screen) rise into knolls; the front stays low so it never hides the character.
     const back = smooth(-0.2, 0.75, -(cs + sn) / Math.SQRT2);
-    const knoll = bridge * (back * (0.15 + 0.85 * knollNoise(θ)) * 1.7 + 0.12 * knollNoise(θ + 1.7));
+    // They swell gently, and sink away well before a bridge, so none of them stands up like a wall.
+    const near = bridgeAngles.reduce((m, b) => Math.min(m, smooth(0.1, 0.75, angleDist(θ, b))), 1);
+    const knoll = near * (back * (0.2 + 0.8 * knollNoise(θ)) * 0.85 + 0.12 * knollNoise(θ + 1.7));
     return { edge, outer, knoll };
   });
 

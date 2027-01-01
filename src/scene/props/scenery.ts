@@ -36,10 +36,11 @@ export function pine(ctx: PropContext, p: Vector3, spec: PropSpec) {
   const lean = (r() - 0.5) * 0.12;
   for (let i = 0; i < tiers; i++) {
     const u = i / (tiers - 1);
-    const w = (2.3 - 1.6 * u) * s * (0.94 + r() * 0.12);
+    const w = (2.45 - 1.65 * u) * s * (0.94 + r() * 0.12);
     const th = h * (0.34 - 0.04 * u);
     const y = h * (0.12 + 0.6 * u) + th / 2;
-    turned(ctx.leaves.of('conic'), at(p, lean * y, y, 0), new Vector3(w, th, w), new Euler(0, r() * 0.8, 0), mix(pineDark, pineLight, u * 0.8 + r() * 0.2));
+    const tone = u * 0.8 + r() * 0.2;
+    turned(ctx.leaves.of('bough'), at(p, lean * y, y, 0), new Vector3(w, th, w), new Euler(0, r() * 6, 0), mix(pineDark, pineLight, tone));
   }
 }
 
@@ -56,6 +57,9 @@ export function limb(batch: VoxelBatch, along: Vector3[], w0: number, w1: number
 
 /** The crown of a blossom tree, downwind of its foot, for unit scale: where its petals come from. */
 export const BLOSSOM_CROWN = new Vector3(-0.5, 3.1, 0.25);
+
+/** Toward the camera. */
+const VIEW = new Vector3(1, 0.82, 1).normalize();
 
 /** A great blossom tree the wind has shaped: the trunk leans back and sweeps over, and the flowers stream out after it in tiers. */
 export function blossomTree(ctx: PropContext, p: Vector3, spec: PropSpec) {
@@ -80,6 +84,7 @@ export function blossomTree(ctx: PropContext, p: Vector3, spec: PropSpec) {
       const up = 1 - (1.8 * (k + 0.5)) / n, a = k * 2.39996 + r(), flat = Math.sqrt(1 - up * up), d = w * 0.485;
       const out = new Vector3(Math.cos(a) * flat, up * 1.2, Math.sin(a) * flat).normalize();
       const size = (0.46 + r() * 0.2) * s;
+      if (out.dot(VIEW) > 0.72 && k % 3) continue; // calm where it faces us, feathery round the outline
       const q = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), out);
       ctx.leaves.of('spray').push(
         new Matrix4().compose(v(x + Math.cos(a) * flat * d, y + up * d * 0.74, z + Math.sin(a) * flat * d), q, new Vector3(size, size, size)),
@@ -147,7 +152,7 @@ export function layStones(island: IslandSpec, trails: Trail[], solid: VoxelBatch
         if (laid.some(([a, b]) => Math.hypot(a - x, b - z) < 0.52)) continue; // where trails join
         if ([...paved, ...solidAt].some(([a, b, hw, hd]) => Math.abs(x - a) < hw && Math.abs(z - b) < hd) || ponds.some(([a, b, q]) => Math.hypot(a - x, b - z) < q)) continue;
         laid.push([x, z]);
-        turned(solid.of('octagon'), new Vector3(x, y + 0.02, z), new Vector3(w, 0.05, w * (0.75 + r() * 0.2)), new Euler(0, r() * 3, 0), mix(stone, rp.rose, 0.12 + r() * 0.12));
+        turned(solid.of('slab'), new Vector3(x, y + 0.02, z), new Vector3(w * 1.06, 0.09, w * (0.75 + r() * 0.2)), new Euler(0, r() * 3, 0), mix(stone, rp.rose, 0.12 + r() * 0.12));
       }
       along -= len;
     }

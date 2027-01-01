@@ -68,12 +68,12 @@ function clearing(isl: IslandSpec, trails: Trail[]) {
   };
 }
 
-/** Where rain stands on the lawns: two or three round puddles an island, each with room to spare, as [x, z, radius]. */
+/** Where rain stands on the lawns: one puddle an island, two on a large one, each with room to spare, as [x, z, radius]. */
 export function findDips(spec: WorldSpec, trails: Map<string, Trail[]>): [number, number, number][] {
   return spec.islands.flatMap((isl, n) => {
     const [x, , z] = isl.position, half = isl.footprint / 2, r = rng(77 + n * 31);
     const room = clearing(isl, trails.get(isl.id) ?? []), found: [number, number, number][] = [];
-    const want = isl.footprint > 13 ? 3 : 2;
+    const want = isl.footprint > 13 ? 2 : 1;
     for (let i = 0; i < 400 && found.length < want; i++) {
       const size = 0.62 + 0.4 * r() * (i < 200 ? 1 : 0.3);
       const px = x + (r() * 2 - 1) * (half - size - 0.5), pz = z + (r() * 2 - 1) * (half - size - 0.5);

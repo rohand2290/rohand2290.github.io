@@ -69,24 +69,33 @@ float bank(vec2 p, float seed, float gap, float wide) {
   #endif
   return d;
 }
-/** A far-off islet seen from above, like the near ones: an oval lawn with a few trees, on rock that tapers to
- *  a blunt point. x: cover, y: how much of it is lawn and leaf rather than rock. */
-vec2 islet(vec2 p, float id) {
+/** A far-off islet seen from above, like the near ones: an oval lawn with a stand of firs or a round tree, on broken rock
+ *  that tapers off-center. x: cover, y: how much of it is lawn and leaf rather than rock, z: how lit it is. */
+vec3 islet(vec2 p, float id) {
   float a = hash21(vec2(id, 2.0)), b = hash21(vec2(id, 4.0));
-  float w = 0.6 + 0.8 * a, x = p.x / w;
-  float rim = sqrt(max(1.0 - x * x, 0.0)) * (0.26 + 0.05 * sin(p.x * 5.0 + id * 3.0));
+  float w = 0.65 + 0.7 * a, x = p.x / w;
+  float wob = vnoise(vec2(p.x * 3.5, id * 7.0));
+  float rim = sqrt(max(1.0 - x * x, 0.0)) * (0.2 + 0.06 * sin(p.x * 4.0 + id * 3.0));
   float lawn = smoothstep(0.0, 0.05, rim - abs(p.y));
-  float lean = x - (b - 0.5) * 0.5;
-  float keel = (0.75 + 0.35 * a) * pow(max(1.0 - lean * lean, 0.0), 1.6) * (0.8 + 0.3 * vnoise(vec2(p.x * 4.0, id * 7.0)));
-  float rock = smoothstep(0.0, 0.06, min(p.y + max(keel, rim), -p.y)) * smoothstep(1.0, 0.97, abs(x));
+  // The rock hangs in two or three uneven teeth, each with a lit and a shaded side.
+  float lean = x - (b - 0.5) * 0.6, teeth = abs(fract(p.x * 1.7 + b) - 0.5) * 2.0;
+  float keel = (0.55 + 0.5 * a) * pow(max(1.0 - lean * lean, 0.0), 1.3) * (0.62 + 0.38 * teeth + 0.25 * wob);
+  float rock = smoothstep(0.0, 0.05, min(p.y + max(keel, rim), -p.y)) * smoothstep(1.0, 0.97, abs(x));
+  float lit = mix(0.25, 0.8, smoothstep(0.1, -0.25, x + 0.25 * (fract(p.x * 1.7 + b) - 0.5))) * smoothstep(-0.9, -0.1, p.y);
+  lit = mix(lit, mix(0.5, 1.0, smoothstep(0.15, -0.35, x + 0.3 * wob)), lawn);
   float leaf = 0.0;
-  for (int t = 0; t < 3; t++) {
-    float h = hash21(vec2(id, 5.0 + float(t))), r = 0.08 + 0.17 * h * h;
-    vec2 at = vec2((b - 0.5) * 0.7 + (float(t) - 1.0) * 0.27, 0.14 + 0.16 * h);
-    leaf = max(leaf, smoothstep(0.0, 0.05, r - length((p - at) * vec2(1.0, 0.8))));
+  for (int t = 0; t < 4; t++) {
+    float h = hash21(vec2(id, 5.0 + float(t)));
+    vec2 q = p - vec2(((b - 0.5) * 0.5 + (float(t) - 1.5) * 0.17 + 0.06 * h) * w, 0.02 - 0.08 * h);
+    float tall = 0.22 + 0.3 * h, u = q.y / tall;
+    float wide = (1.0 - u) * 0.46 * tall * (0.75 + 0.35 * fract(-u * 3.0)); // tiers of boughs
+    float fir = smoothstep(0.0, 0.03, min(wide - abs(q.x), q.y));
+    if (h < 0.25) fir = 0.0;
+    lit = mix(lit, mix(0.1, 0.75, smoothstep(0.03, -0.03, q.x)), fir);
+    leaf = max(leaf, fir);
   }
-  float green = max(lawn * 0.75, leaf);
-  return vec2(max(green > 0.0 ? max(lawn, leaf) : 0.0, rock), green);
+  float green = max(lawn, leaf);
+  return vec3(max(green, rock), green, lit);
 }
 float fbm(vec2 p) { return vnoise(p) * 0.6 + vnoise(p * 2.1 + 5.0) * 0.4; }
 void main() {
@@ -111,8 +120,9 @@ void main() {
         float id = float(n) + (i == 0 ? 0.0 : 4.0);
         float size = i == 0 ? 34.0 + 26.0 * hash21(vec2(id, 1.0)) : 15.0 + 15.0 * hash21(vec2(id, 1.0));
         vec2 at = vec2((n == 0 ? 0.05 : n == 1 ? 0.3 : n == 2 ? 0.9 : 0.96) * uAspect + 0.06 * (hash21(vec2(id, 7.0)) - 0.5), i == 0 ? 0.62 + 0.2 * hash21(vec2(id, 8.0)) : 0.4 + 0.27 * hash21(vec2(id, 9.0)));
-        vec2 s = islet((q + vec2(uPan.x, clamp(uPan.y, -1.0, 1.0) * 0.1) * (i == 0 ? 0.06 : 0.14) - at) * size, id);
-        col = mix(col, mix(mix(uIslet, uLawn, s.y), air, i == 0 ? 0.55 : 0.28), s.x);
+        vec3 s = islet((q + vec2(uPan.x, clamp(uPan.y, -1.0, 1.0) * 0.1) * (i == 0 ? 0.06 : 0.14) - at) * size, id);
+        vec3 land = mix(uIslet, uLawn, s.y) * (0.72 + 0.5 * s.z) + uEdge * 0.2 * smoothstep(0.7, 1.0, s.z);
+        col = mix(col, mix(land, air, i == 0 ? 0.62 : 0.38), s.x);
       }
     }
     vec2 p = vec2(q.x + uPan.x * mix(0.1, 0.45, k) + uTime * (i < 0 ? 0.0008 : mix(0.0012, 0.005, k)), y - foot + clamp(uPan.y, -1.0, 1.0) * 0.05 * k) * scale;

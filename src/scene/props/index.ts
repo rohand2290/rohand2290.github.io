@@ -454,7 +454,7 @@ function mycelium(ctx: PropContext, a: Vector3, b: Vector3, seed: number) {
   // One winding thread, thickest in the middle and thinning to nothing at each foot, with hairs that curl away from it.
   const line = new CatmullRomCurve3(pts).getPoints(steps * 4);
   for (let k = 0; k < line.length - 1; k++) {
-    const w = 0.02 + 0.05 * Math.sin((Math.PI * (k + 0.5)) / (line.length - 1));
+    const w = 0.04 + 0.035 * Math.sin((Math.PI * (k + 0.5)) / (line.length - 1));
     emissive.plank(line[k], line[k + 1], w, 0.03, propColors.mycelium);
   }
   for (let i = 0; i < steps; i++) {

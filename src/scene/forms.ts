@@ -9,7 +9,7 @@ import { coverForm, deskForm } from './props/readingDesk';
  * instance color, so most are placed with white or a pale tint.
  */
 
-export type Form = 'prism' | 'pyramid' | 'conic' | 'log' | 'strand' | 'trunk' | 'spray' | 'puff' | 'cabinet' | 'cap' | 'bell' | 'parasol' | 'bonnet' | 'dome' | 'stem' | 'pad' | 'drum' | 'ring' | 'tower' | 'spire' | 'desk' | 'cover' | 'rock0' | 'rock1' | 'rock2';
+export type Form = 'prism' | 'pyramid' | 'conic' | 'log' | 'strand' | 'trunk' | 'spray' | 'puff' | 'slab' | 'bough' | 'cabinet' | 'cap' | 'bell' | 'parasol' | 'bonnet' | 'dome' | 'stem' | 'pad' | 'drum' | 'ring' | 'tower' | 'spire' | 'desk' | 'cover' | 'rock0' | 'rock1' | 'rock2';
 
 type Profile = [number, number][];
 
@@ -99,8 +99,8 @@ function spireForm(): BufferGeometry {
 }
 
 /**
- * A boulder: the solid left when a block is struck by a dozen flat cuts. Every face is a whole
- * plane, so it reads as split stone. About one unit across; upward faces are paler.
+ * A boulder: the solid left when a block is struck by a dozen flat cuts, then weathered until its
+ * edges are round. About one unit across; upward faces are paler.
  */
 function rockForm(seed: number): BufferGeometry {
   let a = seed * 2654435761;
@@ -118,40 +118,61 @@ function rockForm(seed: number): BufferGeometry {
   for (let i = 0; i < 6; i++) cut(((i + rand() * 0.6) / 6) * Math.PI * 2, 0.02 + rand() * 0.3, 0.38 + rand() * 0.12);
   for (let i = 0; i < 4; i++) cut(((i + rand() * 0.7) / 4) * Math.PI * 2, 0.7 + rand() * 0.3, 0.37 + rand() * 0.08);
 
-  const pos: number[] = [], nor: number[] = [], col: number[] = [];
-  const u = new Vector3(), w = new Vector3();
-  planes.forEach((p, i) => {
-    // This face's corners: wherever two other cuts cross it, unless a third takes the corner off.
-    const pts: Vector3[] = [];
-    for (let j = 0; j < planes.length; j++) for (let k = j + 1; k < planes.length; k++) {
-      if (j === i || k === i) continue;
-      const q = planes[j], r = planes[k];
-      const det = p.n.dot(u.crossVectors(q.n, r.n));
-      if (Math.abs(det) < 1e-4) continue;
-      const v = u.clone().multiplyScalar(p.d)
-        .add(w.crossVectors(r.n, p.n).multiplyScalar(q.d))
-        .add(w.crossVectors(p.n, q.n).multiplyScalar(r.d))
-        .divideScalar(det);
-      if (planes.every((o) => o.n.dot(v) <= o.d + 1e-5)) pts.push(v);
+  // Each point of a ball goes out to the nearest cut. Blending the cuts by a high power keeps the
+  // faces broad and flat but wears every edge round.
+  const WORN = 11;
+  const g = new SphereGeometry(1, 15, 10);
+  const p = g.getAttribute('position'), nor = g.getAttribute('normal'), v = new Vector3(), n = new Vector3(), col: number[] = [];
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).normalize();
+    let sum = 0;
+    n.set(0, 0, 0);
+    for (const cut of planes) {
+      const t = Math.max(0, cut.n.dot(v) / cut.d);
+      sum += t ** WORN;
+      n.addScaledVector(cut.n, t ** (WORN - 1) / cut.d);
     }
-    if (pts.length < 3) return;
-    const mid = pts.reduce((m, v) => m.add(v), new Vector3()).divideScalar(pts.length);
-    const ax = pts[0].clone().sub(mid).normalize(), ay = new Vector3().crossVectors(p.n, ax);
-    const angle = (v: Vector3) => Math.atan2(u.subVectors(v, mid).dot(ay), u.dot(ax));
-    pts.sort((s, t) => angle(s) - angle(t));
-    const tone = 0.84 + 0.34 * Math.max(0, p.n.y) + (rand() - 0.5) * 0.1;
-    for (let k = 0; k < pts.length; k++) for (const v of [mid, pts[k], pts[(k + 1) % pts.length]]) {
-      // Darker toward the ground.
-      const c = tone * (0.86 + 0.28 * smooth(-0.4, 0.25, v.y));
-      pos.push(v.x, v.y, v.z);
-      nor.push(p.n.x, p.n.y, p.n.z);
-      col.push(c, c, c);
-    }
-  });
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-  g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
+    v.multiplyScalar(sum ** (-1 / WORN));
+    n.normalize();
+    p.setXYZ(i, v.x, v.y, v.z);
+    nor.setXYZ(i, n.x, n.y, n.z);
+    // Paler on top, darker toward the ground.
+    const c = (0.84 + 0.36 * smooth(0.25, 0.85, n.y)) * (0.86 + 0.28 * smooth(-0.4, 0.25, v.y));
+    col.push(c, c, c);
+  }
   g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
+  g.deleteAttribute('uv');
+  return g;
+}
+
+/** A stepping stone: a worn slab, out of round, with a soft shoulder. */
+function slabForm(): BufferGeometry {
+  const g = new Sculpt().add(lathe([[0, -0.5], [0.5, -0.5], [0.5, 0], [0.47, 0.3], [0.4, 0.47], [0, 0.5]], 16), '#ffffff').geometry();
+  const p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), a = Math.atan2(z, x);
+    const k = 1 + 0.07 * Math.sin(a * 2 + 0.6) + 0.06 * Math.sin(a * 3 + 2) + 0.025 * Math.sin(a * 5);
+    p.setX(i, x * k);
+    p.setZ(i, z * k);
+  }
+  return g;
+}
+
+/** One tier of a pine: boughs that sweep down and out to a scalloped hem, paler at their tips. */
+function boughForm(): BufferGeometry {
+  const g = lathe([[0, -0.3], [0.3, -0.34], [0.47, -0.45], [0.5, -0.43], [0.4, -0.25], [0.27, 0.02], [0.14, 0.3], [0, 0.5]], 45);
+  const p = g.getAttribute('position'), col: number[] = [];
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), r = Math.min(1, Math.hypot(x, z) * 2);
+    const tip = Math.abs(Math.cos(a * 4.5 + 0.5 * Math.sin(a * 2))); // nine boughs, unevenly spread
+    const k = 1 + (0.24 * tip - 0.16 + 0.05 * Math.sin(a * 3 + 1)) * r * r;
+    p.setXYZ(i, x * k, y - (0.13 * tip + 0.03 * Math.sin(a * 2)) * r ** 3, z * k);
+    const t = (0.8 + 0.2 * smooth(0.1, 0.7, tip)) * (0.88 + 0.34 * r ** 4 * tip);
+    col.push(t, t, t);
+  }
+  g.computeVertexNormals();
+  g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
+  g.deleteAttribute('uv');
   return g;
 }
 
@@ -278,6 +299,8 @@ export function makeForm(form: Form): BufferGeometry {
     case 'trunk': return trunkForm();
     case 'spray': return sprayForm();
     case 'puff': return puffForm();
+    case 'slab': return slabForm();
+    case 'bough': return boughForm();
     case 'cabinet': return new Sculpt().add(extruded(CABINET), '#ffffff').geometry();
     case 'cap': return capForm(CAP);
     case 'bell': return capForm(BELL);

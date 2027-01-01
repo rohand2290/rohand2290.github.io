@@ -13,9 +13,9 @@ The Zelda reference images sit in `references/` itself (the four `.jpg` files), 
 | 6. Arcade, Lab and Lighthouse | kept, 6.7 (was 5.4) |
 | 7. Water | kept, 6.8 (was 5.1) |
 | 8. Life | kept, 6.8 (was 6.0) |
-| 9. Interface | |
-| 10. Projects | |
-| Final check | |
+| 9. Interface | kept, 6.6 (was 5.2) |
+| 10. Projects | kept, no visual change to score |
+| Final check | kept, 7.0 (was 6.3) |
 
 ## Round 1: Quire. Kept.
 
@@ -204,3 +204,36 @@ Last critic, new version: shape 6.5, shading 6.5, light 6.5, color 7, compositio
 - Tests fill every spot in both layouts: each object can be reached from every bridge, opens its own note, and stays off trails and water.
 - Filling the spots by hand found one Lab spot that stole the signpost's prompt. It was moved and now has a test.
 - No critic: nothing changes on screen until a project is added. All nine spots filled: `shots/s2-10-full`.
+
+## Final check: one artist. Kept.
+
+A new critic viewed the whole site and named the five things that least looked like one artist made them. All five were changed:
+
+1. Back banks like clipped hedges: half the height, gentle slopes, and they sink away well before each bridge.
+2. Faceted rocks and octagonal stepping stones: worn round, with irregular slabs on the trails.
+3. Pines against the blossom tree: drooping, scalloped boughs on the pines, and a calmer middle on the blossom.
+4. Flat teal islets: firs, uneven rock with a lit side, more haze.
+5. Puddles like decals: one an island, two in the Grove, with a thin wet edge.
+
+Also fixed: glowing threads that broke into dots, and pale wet streaks on the grass under lamps.
+
+| Blind critic | Old | New | Winner |
+| --- | --- | --- | --- |
+| Final | 6.3 | 7.0 | new, clearly |
+
+Final scores: shape 7, shading 7, light 7, color 7, composition 7, wonder 7. No score reached 8.
+
+- After this critic, unjudged: a blocky pale reflection in the puddles was removed.
+- Triangles drawn per frame: 746,000, up 9% from 681,000 before the final check. JS about 274 KB gzipped.
+- Before `shots/s2-final-before`, after `shots/s2-final`. The whole loop: before `shots/s2-0`, after `shots/s2-final`.
+
+### Still weak
+
+- In the storm, the Lab and the right side of the Arcade are close in tone to the clouds behind them.
+- Cliffs are big flat planes that now look harder than the rounded rocks on top.
+- Puddles still look a little like decals, and the distant islets are thin and faint, most of all in clear weather.
+- Storm light shafts cross the scene without brightening the land they hit.
+- Grass is separate tufts over smooth green when seen up close.
+- Gulls sometimes cross a sign. Bridge planks look loose up close.
+- The long coat hides most of the walk, and the cat mostly sits still.
+- The interface is tidy but less crafted than the world behind it.
