@@ -6,7 +6,7 @@ The Zelda reference images sit in `references/` itself (the four `.jpg` files), 
 | Round | State |
 | --- | --- |
 | 1. Quire | kept, 6.0 (was 5.2) |
-| 2. Shading and light | |
+| 2. Shading and light | kept, 6.2 (was 4.8) |
 | 3. Framing and sky | |
 | 4. Land | |
 | 5. Grove and Campus | |
@@ -35,3 +35,22 @@ Last critic, new version: shape 6, shading 5, light 6, color 6, composition 6, w
 - Critics judged stills only, so nobody has judged the pages' motion.
 - Before `shots/s2-0`, after `shots/s2-1c` (`arcade`, `deskclose`, `overview`). JS 261 KB gzipped.
 - To do at the end: rerun `scripts/banner.mjs`, so the note and resume pictures show the new world.
+
+## Round 2: Shading and light. Kept.
+
+- One low golden sun from the left, in storm and clear, with long drawn-edged shadows. Three tones per surface, violet shade, a thin warm rim, everything matte except water. Brush marks replace the old noise. Lamps lie in stepped pools and lift grass toward yellow-green. Lit surfaces stop short of blooming.
+- Blossom and mushroom caps are shaded as plain round forms. Lawns have blended normals, so no triangles show. Greener grass and pines, duller bridges, cooler blossom.
+
+| Blind critic | Old | New | Winner |
+| --- | --- | --- | --- |
+| 1 | 5.3 | 6.1 | new, clearly |
+| 2 | 5.3 | 6.3 | new, clearly |
+| 3 | 4.8 | 6.2 | new, clearly |
+
+Last critic, new version: shape 5.5, shading 6.5, light 6.5, color 6.5, composition 6, wonder 6. No score reached 8; the three tries are used.
+
+- Flaws left: (1) grass is a smooth sheet with isolated tufts (round 4). (2) Cliffs are a patchwork of triangles (round 4). (3) Islands are evenly sunlit under a black storm sky, with no shafts (round 3). Also: some olive in shade near lamps, and little rim light on the character (round 8).
+- The old version kept one advantage with every critic: a moodier, wetter night.
+- After the last critic, one bug fix nobody has judged: softer shadow edges, which were stair-stepped on phones (8 shadow samples there, was 5).
+- Grayscale: in the storm all five islands stand out, modestly; before, they did not.
+- Before `shots/s2-2-before`, after `shots/s2-2c` (the bug fix shows in `shots/s2-3-before`). JS 263 KB gzipped.

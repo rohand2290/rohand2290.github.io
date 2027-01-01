@@ -1,12 +1,13 @@
 // Captures the site for before/after comparison.
-//   npm run shots -- <label> [shot,shot,...]
+//   npm run shots -- <label> [shot,shot,...|all] [desktop|phone]
+// Name a view to run the two side by side as separate commands, each with fewer pages open.
 // Writes shots/<label>/<shot>-{desktop,phone}.jpg and exits 1 on any console error.
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 
-const [label = 'latest', only] = process.argv.slice(2);
-const want = only ? only.split(',') : null;
+const [label = 'latest', only, onlyView] = process.argv.slice(2);
+const want = only && only !== 'all' ? only.split(',') : null;
 const out = `shots/${label}`;
 mkdirSync(out, { recursive: true });
 
@@ -94,7 +95,7 @@ const SHOTS = {
 };
 
 const errors = [];
-const jobs = Object.entries(VIEWS).flatMap(([view, opts]) =>
+const jobs = Object.entries(VIEWS).filter(([view]) => !onlyView || view === onlyView).flatMap(([view, opts]) =>
   Object.entries(SHOTS)
     .filter(([name]) => !want || want.includes(name))
     .map(([name, shot]) => ({ view, opts, name, shot })),
@@ -123,7 +124,7 @@ async function capture({ view, opts, name, shot }) {
 }
 
 // A few pages at a time: quick, without starving any one of frames.
-await Promise.all(Array.from({ length: 8 }, async () => {
+await Promise.all(Array.from({ length: onlyView ? 5 : 8 }, async () => {
   while (jobs.length) await capture(jobs.shift());
 }));
 await browser.close();

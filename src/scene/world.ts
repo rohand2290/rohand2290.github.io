@@ -160,9 +160,9 @@ export class World {
     const lit = emissive.build(() => emissiveMaterial(), true);
     this.lights.finalize(lit.cubes);
     // Mushroom caps: shaded like anything else, and faintly lit from within.
-    const glows = glow.build((shape) => litMaterial({ box: shape === 'cube', vertexColors: isForm(shape), glow: 0.12 }));
+    const glows = glow.build((shape) => litMaterial({ box: shape === 'cube', vertexColors: isForm(shape), glow: 0.12, round: shape === 'cap' || shape === 'bell' ? 0.35 : 0 }));
     const land = terrain.build();
-    const crowns = leaves.build((shape) => litMaterial({ sway: 'leaves', vertexColors: isForm(shape) }));
+    const crowns = leaves.build((shape) => litMaterial({ sway: 'leaves', vertexColors: isForm(shape), round: shape === 'puff' ? 0.6 : 0 }));
     this.scene.add(land, solids.group, lit.group, glows.group, crowns.group);
     // Everything in the scene so far stands still on its island, so its shadows are drawn once.
     bakeLighting(this.renderer, this.scene, land, opts.isPhone);

@@ -316,7 +316,7 @@ export class PostFx {
       tScene: { value: this.sceneRT.texture },
       tBloom: { value: this.mips[0].texture },
       uSkyTex: world.uSkyTex,
-      uBloom: { value: 0.3 },
+      uBloom: { value: 0.38 },
       uTexel: { value: new Vector2() },
       uFocus: { value: 0.5 },
       uMaxPx: { value: 0 },
@@ -410,7 +410,7 @@ export class PostFx {
     }
     const u = this.final.uniforms;
     u.tScene.value = lit;
-    u.uBloom.value = this.enabled ? 0.3 : 0;
+    u.uBloom.value = this.enabled ? 0.38 : 0;
     // Phones skip the blur: the screen is small, and it is the costliest part of this pass.
     u.uMaxPx.value = this.enabled && !this.isPhone ? 2.2 * r.getPixelRatio() : 0;
     u.uFocus.value = 1 - this.focus;

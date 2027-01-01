@@ -33,6 +33,10 @@ export class TerrainBatch {
   private readonly fade: number[] = [];
   /** Height of the island currently being built; the depth fade is measured down from it. */
   top = 0;
+  /** While set, triangles are turf: their normals are blended at shared corners, so lawns roll instead of showing facets. */
+  soft = false;
+  private readonly softAt = new Map<string, Vector3>();
+  private readonly softKeys: (string | null)[] = [];
 
   /** Adds a flat-shaded triangle. */
   tri(a: Vector3, b: Vector3, c: Vector3, color: Color) {
@@ -40,8 +44,12 @@ export class TerrainBatch {
     tB.subVectors(c, a);
     tN.crossVectors(tA, tB);
     if (tN.lengthSq() < 1e-10) return;
+    const face = this.soft ? tN.clone() : null; // its length weighs it by area
     tN.normalize();
     for (const v of [a, b, c]) {
+      const key = face && `${v.x.toFixed(3)},${v.y.toFixed(3)},${v.z.toFixed(3)}`;
+      this.softKeys.push(key);
+      if (key && face) this.softAt.set(key, (this.softAt.get(key) ?? new Vector3()).add(face));
       this.pos.push(v.x, v.y, v.z);
       this.nor.push(tN.x, tN.y, tN.z);
       this.col.push(color.r, color.g, color.b);
@@ -50,6 +58,10 @@ export class TerrainBatch {
   }
 
   build(): Mesh {
+    for (const n of this.softAt.values()) n.normalize();
+    this.softKeys.forEach((key, i) => {
+      if (key) this.softAt.get(key)!.toArray(this.nor, i * 3);
+    });
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(this.pos), 3));
     g.setAttribute('normal', new BufferAttribute(new Float32Array(this.nor), 3));
@@ -194,16 +206,18 @@ export function buildTerrain(t: TerrainBatch, o: TerrainOptions): TerrainResult 
     return at(θ, outer + (rand() * 2 - 1) * 0.08, knoll * 0.55 - 0.12 - rand() * 0.14);
   });
 
-  // Patchy grass: low-frequency blend toward the speck green, plus per-facet jitter.
-  const patch = ringNoise(rand, [1, 2, 3]);
-  const grass = (k: number, ring: number) =>
-    tint(palette.grassWet, rand, ring > 2 ? 0.035 : 0.008, palette.grassSpeck, ring > 2 ? Math.max(0, patch(angles[k]) - 0.45) * 0.5 : 0);
+  // One color: the shader paints the variation, so no triangle shows.
+  ringNoise(rand, [1, 2, 3]); // keeps the random sequence, and so every island's shape, as it was
+  const grass = (_k: number, _ring: number) =>
+    tint(palette.grassWet, rand, 0);
   const centerP = at(0, 0, -0.02);
+  t.soft = true;
   for (let k = 0; k < N; k++) t.tri(centerP, interior[0][(k + 1) % N], interior[0][k], grass(k, 0));
   stitch(t, interior[0], interior[1], (k) => grass(k, 1));
   stitch(t, interior[1], interior[2], (k) => grass(k, 2));
   stitch(t, interior[2], mid, (k) => grass(k, 3));
-  stitch(t, mid, lip, () => tint(palette.grassWet, rand, 0.05, palette.dirtLit, 0.08));
+  stitch(t, mid, lip, () => tint(palette.grassWet, rand, 0));
+  t.soft = false;
 
   // ---- Cliffs and underside ----
   // Each ring pulls inward and drops; vertical jitter gives the rock its faceted look.
