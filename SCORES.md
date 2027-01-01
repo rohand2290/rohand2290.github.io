@@ -5,7 +5,7 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 | # | Area | Baseline | Latest accepted | Rounds | 8+ in a row | State |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Mushrooms, lighthouse roof, rocks | 4.8 | 7.1 | 1 | 0 | open |
-| 2 | Clouds and sky | 5.5 | 7.0 | 3 | 0 | open |
+| 2 | Clouds and sky | 5.5 | 7.2 | 4 | 0 | parked |
 | 3 | Light, shadow, color separation | 6.0 | 7.2 | 2 | 0 | open |
 | 4 | Water, waterfalls, puddles, rain | 5.2 | 7.0 | 5 | 0 | parked |
 | 5 | Island composition, props, focal points | 6.3 | 7.3 | 1 | 0 | open |
@@ -201,3 +201,16 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 - JS 252.1 KB gzipped.
 - Before set `shots/r11`, accepted set `shots/r15` (all views).
 - Next round: area 2 (7.0) is still the lowest open area. It is the 16th and last round. The whole-site check and final comparison follow it.
+
+### Round 16: area 2, clouds and sky. Accepted. Area parked after four rounds.
+
+- Change: the cloud sea is four rows of overlapping banks in the same form as the high clouds. Chimney smoke is soft, see-through puffs that spread and fade. The bolt is uneven, tapers to a thread and lights the sky where it begins. Cloud heads no longer come to points.
+- Critic: new 7.2, old 5.8, "clearly". It could not judge drift, parallax, popping, smoke motion, lightning timing or the weather change.
+- Flaws: (1) `clear-phone`, left: a hard horizontal edge with bare sky under a cloud. (2) `clear-desktop`, upper right: one cloud's outline showing through another. (3) `overview-desktop`, lower third: clouds all one mauve, with no strong light side and the near ones no crisper than the far ones.
+- After the critic, (1) and (2) were fixed as bugs: bodies in the sea now reach down into the haze, and distant clouds fade toward the sky instead of toward the clouds behind them. No round judged those two fixes; the final critics see them.
+- What is holding the area back: no strong light side or depth grading in the cloud sea, and the lighthouse lamp barely warms the clouds.
+- Lowest contrast under the tagline: 7.2 in clear weather, 6.6 in the storm, 3.8 for a moment during lightning.
+- The sky now has seven layers on every device: check speed on a real phone.
+- `scripts/banner.mjs` was rerun, so the resume and note pictures match the final site.
+- JS 252.5 KB gzipped. Before set `shots/r15`, judged set `shots/r16`, final set `shots/loop-final`. Before-and-after sheets are in `shots/compare/`. All are git-ignored.
+- 16 rounds used, so the loop stops here. The whole-site check and final comparison follow.
