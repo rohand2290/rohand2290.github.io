@@ -49,7 +49,7 @@ float bank(vec2 p, float seed, float gap, float wide) {
     if (a < gap) continue;
     vec2 v = p - vec2((id + 0.5 + (b - 0.5) * 0.3) * wide, (b - 0.5) * 0.7);
     float w = 0.8 + 0.5 * a, lean = (b - 0.5) * 0.9;
-    v.y *= v.y < 0.0 ? 2.1 : 1.0;
+    v.y *= v.y > 0.0 ? 1.0 : wide < 3.0 ? 0.5 : 2.1; // in the sea the bodies reach down into the haze, so no sky shows under them
     for (int j = 0; j < 7; j++) {
       float x = float(j) / 3.0 - 1.0;
       float h = hash21(vec2(id * 7.0 + float(j), seed + 3.0));
@@ -74,6 +74,7 @@ void main() {
   // A pale break in the weather, low behind the islands.
   col += uGlowCol * exp(-pow((y - 0.42) * 3.2, 2.0)) * exp(-pow((vUv.x - 0.55) * 1.5, 2.0));
 
+  vec3 air = col; // what distant clouds fade toward: never the clouds behind them
   float narrow = mix(1.55, 1.0, smoothstep(0.5, 1.4, uAspect));
   for (int i = -1; i < 6; i++) { // -1 is a faint far layer, 0 and 1 the high banks, 2 to 5 the sea
     float k = max(float(i), 0.0) / 5.0;
@@ -97,13 +98,13 @@ void main() {
     float low = smoothstep(rise + 0.5, -0.35, p.y);
     vec3 c = mix(uShade, uLit, lit * mix(1.0, 0.5, low));
     c += uLit * smoothstep(0.16, 0.02, d) * smoothstep(0.35, 0.8, lit) * 0.3; // silver lining
-    c = mix(c, col, i < 0 ? 0.72 : mix(0.4, 0.08, k)); // distance
-    if (!sea) c = mix(c, col, 0.85 * smoothstep(0.8, 0.9, y)); // the top stays dark behind the name and buttons
+    c = mix(c, air, i < 0 ? 0.72 : mix(0.4, 0.08, k)); // distance
+    if (!sea) c = mix(c, air, 0.85 * smoothstep(0.8, 0.9, y)); // the top stays dark behind the name and buttons
     if (sea) c = mix(c, uMist, smoothstep(0.35, -0.4, p.y) * 0.9);
     // Lightning glows inside the cloud nearest the bolt.
     float near = exp(-pow((vUv.x - uFlashX) * 2.2, 2.0)) * smoothstep(0.1, 0.8, y + 0.25);
     c += uFlashColor * uFlash * near * (0.08 + 0.7 * lit);
-    col = mix(col, c, a * (sea ? 1.0 : 0.94));
+    col = mix(col, c, a);
   }
   col += uFlashColor * uFlash * 0.05;
   // The bolt leaves a hot patch of cloud at the top of the view.
