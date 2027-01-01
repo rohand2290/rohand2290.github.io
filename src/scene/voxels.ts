@@ -188,7 +188,11 @@ export class VoxelBatch {
     const group = new Group();
     const cubes = this.buildOne(shapeGeometry('cube'), material('cube'), dynamicColor);
     group.add(cubes);
-    for (const [shape, b] of this.shapes) group.add(b.buildOne(shapeGeometry(shape), material(shape), dynamicColor));
+    for (const [shape, b] of this.shapes) {
+      const mesh = b.buildOne(shapeGeometry(shape), material(shape), dynamicColor);
+      mesh.name = shape;
+      group.add(mesh);
+    }
     return { cubes, group };
   }
 }

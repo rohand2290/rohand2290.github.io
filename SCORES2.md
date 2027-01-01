@@ -9,7 +9,7 @@ The Zelda reference images sit in `references/` itself (the four `.jpg` files), 
 | 2. Shading and light | kept, 6.2 (was 4.8) |
 | 3. Framing and sky | kept, 6.3 (was 4.8) |
 | 4. Land | kept, 6.7 (was 5.3) |
-| 5. Grove and Campus | |
+| 5. Grove and Campus | kept, 6.8 (was 5.0) |
 | 6. Arcade, Lab and Lighthouse | |
 | 7. Water | |
 | 8. Life | |
@@ -94,3 +94,23 @@ Last critic, new version: shape 6.5, shading 6.5, light 6.5, color 6.5, composit
 - Grayscale: all five tops read in both weathers. The Lab's and Arcade's back edges and all undersides are weakest in the storm.
 - Before `shots/s2-4-before`, after `shots/s2-4c` (the last change shows in `shots/s2-5-before`). JS 267 KB gzipped.
 - To check on real devices: this adds far more grass. If walking around Campus stutters on a phone, thin the grass first (`step` in `src/scene/foliage.ts`).
+
+## Round 5: Grove and Campus. Kept.
+
+- Grove: one giant glowing mushroom (ProteinLens) stands over the rest, with drops of light round its rim. The others are smaller and come in domed, flat and pointed caps with different tints. Trails lead to the giant.
+- Campus: a great blossom tree leans and sweeps with the wind. Its canopy is made of petals, and a ribbon of them drifts past the hall and off the island. Reduced motion holds them still.
+- Pines have soft layered skirts. Ground under trees is no longer darkened twice.
+- Removed: three mushrooms at the giant's foot, one decorative mushroom in front of its stem, the dark stubs in the Grove's grass.
+
+| Blind critic | Old | New | Winner |
+| --- | --- | --- | --- |
+| 1 | 4.6 | 6.3 | new, clearly |
+| 2 | 5.0 | 6.9 | new, clearly |
+| 3 | 5.0 | 6.8 | new, clearly |
+
+Last critic, new version: shape 7, shading 6.5, light 6.5, color 6.5, composition 7, wonder 7. No score reached 8; the three tries are used.
+
+- Flaws left: (1) the giant still lights its surroundings too little. (2) Blossom looks like flakes up close. (3) Glowing threads were flat zigzags. Also: the tree hides the Campus end of the Lab bridge, and the giant hides part of the Grove's; the Arcade label touches the giant on phones (round 9).
+- After the last critic, unjudged: curved, tapering threads, uneven drops of light, and inner blossom closer in color to the petals.
+- Grayscale: all five islands read in both weathers, the Lab weakest in the storm.
+- Before `shots/s2-5-before`, after `shots/s2-5c` (the last changes show in `shots/s2-6-before`). JS 269 KB gzipped.

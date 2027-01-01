@@ -1,4 +1,4 @@
-import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
+import { CatmullRomCurve3, Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { mix, palette, propColors, rosePine as rp } from '../../palette';
 import type { IslandSpec, PropSpec } from '../../content/types';
 import { propFootprint } from '../../world/navGrid';
@@ -27,7 +27,7 @@ function turned(batch: VoxelBatch, c: Vector3, s: Vector3, turn: Euler, color: s
 
 const { pineDark, pineLight, blossom, wood, woodDark, stone } = propColors;
 
-/** A layered pine: a short trunk under stacked cones, each tier a little lighter and turned. */
+/** A layered pine: a short trunk under soft skirts of needles, each a little lighter than the one below. */
 export function pine(ctx: PropContext, p: Vector3, spec: PropSpec) {
   const s = Number(spec.scale ?? 1);
   const r = rand(p);
@@ -36,41 +36,62 @@ export function pine(ctx: PropContext, p: Vector3, spec: PropSpec) {
   const lean = (r() - 0.5) * 0.12;
   for (let i = 0; i < tiers; i++) {
     const u = i / (tiers - 1);
-    const w = (2.15 - 1.5 * u) * s * (0.94 + r() * 0.12);
-    const th = h * 0.36;
-    const y = h * (0.12 + 0.58 * u) + th / 2;
-    turned(ctx.leaves.of('cone'), at(p, lean * y, y, 0), new Vector3(w, th, w), new Euler(0, r() * 0.8, 0), mix(pineDark, pineLight, u * 0.8 + r() * 0.2));
+    const w = (2.3 - 1.6 * u) * s * (0.94 + r() * 0.12);
+    const th = h * (0.34 - 0.04 * u);
+    const y = h * (0.12 + 0.6 * u) + th / 2;
+    turned(ctx.leaves.of('conic'), at(p, lean * y, y, 0), new Vector3(w, th, w), new Euler(0, r() * 0.8, 0), mix(pineDark, pineLight, u * 0.8 + r() * 0.2));
   }
 }
 
 /** A tapering branch along a run of points, `w0` across at the start and `w1` at the end. */
-function limb(batch: VoxelBatch, pts: Vector3[], w0: number, w1: number, color: string) {
+function limb(batch: VoxelBatch, along: Vector3[], w0: number, w1: number, color: string) {
   const up = new Vector3(0, 1, 0);
+  const pts = along.length > 2 ? new CatmullRomCurve3(along).getPoints((along.length - 1) * 3) : along;
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i], b = pts[i + 1], w = w0 + ((w1 - w0) * i) / (pts.length - 1);
     const q = new Quaternion().setFromUnitVectors(up, b.clone().sub(a).normalize());
-    batch.of('limb').push(new Matrix4().compose(a.clone().lerp(b, 0.5), q, new Vector3(w, a.distanceTo(b) * 1.04, w)), color);
+    batch.of('log').push(new Matrix4().compose(a.clone().lerp(b, 0.5), q, new Vector3(w, a.distanceTo(b) * 1.04, w)), color);
   }
 }
 
-/** A blossom tree: a curved, forked trunk under full, billowing heads of flowers, deeper pink below. */
+/** The crown of a blossom tree, downwind of its foot, for unit scale: where its petals come from. */
+export const BLOSSOM_CROWN = new Vector3(-0.5, 3.1, 0.25);
+
+/** A great blossom tree the wind has shaped: the trunk leans back and sweeps over, and the flowers stream out after it in tiers. */
 export function blossomTree(ctx: PropContext, p: Vector3, spec: PropSpec) {
   const s = Number(spec.scale ?? 1);
   const r = rand(p);
   const v = (x: number, y: number, z: number) => at(p, x * s, y * s, z * s);
-  const fork = v(0.12, 1.45, -0.05);
-  limb(ctx.solid, [v(0, -0.08, 0), v(-0.1, 0.5, 0.05), v(-0.04, 1.0, 0.03), fork], 0.46 * s, 0.24 * s, wood);
-  for (const a of [0.4, 2.3, 4.4]) limb(ctx.solid, [v(0, 0.16, 0), v(Math.cos(a) * 0.36, -0.06, Math.sin(a) * 0.36)], 0.22 * s, 0.1 * s, wood); // roots
+  const fork = v(0.2, 1.9, -0.15);
+  turned(ctx.solid.of('trunk'), p, new Vector3(s, s, s), new Euler(), wood);
+  for (const a of [0.2, 1.5, 2.7, 4.0, 5.2]) limb(ctx.solid, [v(0.02, 0.2, 0), v(Math.cos(a) * 0.34, 0.03, Math.sin(a) * 0.34), v(Math.cos(a) * 0.62, -0.08, Math.sin(a) * 0.62)], 0.24 * s, 0.09 * s, wood); // roots
+  // Tiers of flowers, largest over the trunk and trailing off to a tip downwind.
   for (const [x, y, z, w] of [
-    [-0.85, 2.4, 0.35, 1.5], [0.95, 2.5, 0.1, 1.45], [0.05, 2.85, -0.45, 1.8], [0.3, 2.3, 0.8, 1.25], [-0.2, 3.3, 0.1, 1.45], [0.85, 3.0, -0.45, 1.05],
+    [0.35, 3.35, -0.35, 2.15], [-0.85, 3.1, 0.3, 1.9], [1.1, 2.75, -0.35, 1.15], [0.3, 2.65, 0.7, 1.45], [-1.85, 2.65, 0.85, 1.4],
+    [-0.15, 4.1, -0.25, 1.5], [-1.15, 3.85, 0.1, 1.15], [-2.6, 2.3, 1.3, 0.95], [-3.1, 1.9, 1.7, 0.55],
+    [-1.3, 2.35, 0.95, 0.95], [-1.7, 3.15, 0.45, 0.85], [-2.35, 2.75, 0.85, 0.7], [-2.15, 1.95, 1.35, 0.6], [0.8, 3.7, -0.35, 1.0],
   ] as const) {
-    limb(ctx.solid, [fork, v(x * 0.4, 1.85, z * 0.4), v(x * 0.8, y - 0.2, z * 0.8)], 0.17 * s, 0.08 * s, wood);
-    turned(ctx.leaves.of('puff'), v(x, y, z), new Vector3(w, w * 0.8, w).multiplyScalar(s * 1.05), new Euler(0, r() * 6, 0), mix(blossom, mix(rp.rose, rp.love, 0.16), Math.min(0.8, Math.max(0, (y - 2.2) * 0.6))));
+    limb(ctx.solid, [fork, v(0.2 + (x - 0.2) * 0.45, 2.15 + (y - 2.5) * 0.25, z * 0.4), v(x * 0.85, y - 0.1, z * 0.85)], 0.2 * s, 0.05 * s, wood);
+    const pale = Math.min(0.85, Math.max(0, (y - 2.1) * 0.45));
+    const low = mix(blossom, rp.love, 0.14), high = mix(rp.rose, rp.text, 0.3);
+    turned(ctx.leaves.of('puff'), v(x, y, z), new Vector3(w, w * 0.72, w).multiplyScalar(s * 0.9), new Euler(0, r() * 6, 0), mix(low, high, 0.1 + pale * 0.75));
+    // Sprays of petals stand out from it all over, pale on top and deeper below, and break up its outline.
+    for (let k = 0, n = Math.round(18 + w * 20); k < n; k++) {
+      const up = 1 - (1.8 * (k + 0.5)) / n, a = k * 2.39996 + r(), flat = Math.sqrt(1 - up * up), d = w * 0.485;
+      const out = new Vector3(Math.cos(a) * flat, up * 1.2, Math.sin(a) * flat).normalize();
+      const size = (0.46 + r() * 0.2) * s;
+      const q = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), out);
+      ctx.leaves.of('spray').push(
+        new Matrix4().compose(v(x + Math.cos(a) * flat * d, y + up * d * 0.74, z + Math.sin(a) * flat * d), q, new Vector3(size, size, size)),
+        mix(low, high, Math.min(1, Math.max(0, pale + 0.12 + up * 0.35 + (r() - 0.5) * 0.2))),
+      );
+    }
   }
-  // Fallen petals.
-  for (let i = 0; i < 16; i++) {
-    const a = r() * Math.PI * 2, d = 0.4 + r() * 1.6;
-    turned(ctx.solid, at(p, Math.cos(a) * d * s, 0.02, Math.sin(a) * d * s), new Vector3(0.09, 0.02, 0.06), new Euler(0, r() * 3, 0), blossom);
+  // Fallen petals, thickest under the crown and strewn downwind.
+  for (let i = 0; i < 54; i++) {
+    const a = r() * Math.PI * 2, d = 0.3 + r() * 2.1, blown = r() * r() * 2.6;
+    const size = 0.8 + r() * 0.6;
+    turned(ctx.solid.of('pad'), at(p, (Math.cos(a) * d - blown) * s, 0.03 + r() * 0.1, (Math.sin(a) * d * 0.8 + blown * 0.55) * s), new Vector3(0.11 * size, 0.025, 0.075 * size), new Euler(0, r() * 3, 0), mix(blossom, rp.text, r() * 0.4));
   }
 }
 

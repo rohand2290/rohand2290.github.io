@@ -19,7 +19,8 @@ import { IsoCamera, ISO_RIGHT, ISO_UP, screenPlaneBounds, type ScreenRect } from
 import { BridgeDip, buildBridges, type BridgeRecord } from './bridges';
 import { growFoliage } from './foliage';
 import { findTrails, MAX_TRAILS, trailPieces } from '../world/trails';
-import { layStones } from './props/scenery';
+import { Petals } from './petals';
+import { BLOSSOM_CROWN, layStones } from './props/scenery';
 import { Gulls } from './gulls';
 import { PuddleFish } from './fish';
 import { StepCat } from './cat';
@@ -28,7 +29,7 @@ import { BookPages } from './props/readingDesk';
 import { buildIsland, type IslandRecord } from './islands';
 import { TerrainBatch } from './terrain';
 import { bakeLighting, emissiveMaterial, islandBobAt, litMaterial, MAX_ISLANDS, placeShafts, setLightingTier, setMood, world as shared } from './lighting';
-import { isForm, VoxelBatch } from './voxels';
+import { isForm, VoxelBatch, type Shape } from './voxels';
 import { Waterfalls } from './waterfall';
 import { PostFx } from './postfx';
 import { Sky } from './sky';
@@ -72,6 +73,9 @@ void main() { float k = 1.0 - abs(vA); gl_FragColor = vec4(uFlashColor * (k * k 
   mesh.visible = false;
   return mesh;
 }
+
+/** Mushroom caps, which shade as one dome and glow from within. */
+const CAPS = new Set<Shape>(['cap', 'bell', 'parasol', 'bonnet', 'dome']);
 
 export class World {
   readonly renderer: WebGLRenderer;
@@ -166,12 +170,12 @@ export class World {
     const lit = emissive.build(() => emissiveMaterial(), true);
     this.lights.finalize(lit.cubes);
     // Mushroom caps: shaded like anything else, and faintly lit from within.
-    const glows = glow.build((shape) => litMaterial({ box: shape === 'cube', vertexColors: isForm(shape), glow: 0.12, round: shape === 'cap' || shape === 'bell' ? 0.35 : 0 }));
+    const glows = glow.build((shape) => litMaterial({ box: shape === 'cube', vertexColors: isForm(shape), glow: shape === 'dome' ? 0.2 : 0.12, round: CAPS.has(shape) ? 0.35 : 0 }));
     const land = terrain.build();
     const crowns = leaves.build((shape) => litMaterial({ sway: 'leaves', vertexColors: isForm(shape), round: shape === 'puff' ? 0.6 : 0 }));
     this.scene.add(land, solids.group, lit.group, glows.group, crowns.group);
     // Everything in the scene so far stands still on its island, so its shadows are drawn once.
-    bakeLighting(this.renderer, this.scene, land, opts.isPhone);
+    bakeLighting(this.renderer, this.scene, land, crowns.group.children.filter((m) => m.name === 'spray' || m.name === 'puff'), opts.isPhone);
     this.scene.add(this.lights.group, this.waterfalls.group, grass);
 
     this.sky = new Sky(opts.isPhone);
@@ -194,6 +198,11 @@ export class World {
           const fish = new PuddleFish(new Vector3(px, y + 0.012, pz), Number(prop.r ?? 1), this.lights, fishSeed++);
           this.scene.add(fish.group);
           this.addUpdater((t) => fish.update(t, this.reduced));
+        } else if (prop.type === 'tree') {
+          const k = Number(prop.scale ?? 1);
+          const petals = new Petals(BLOSSOM_CROWN.clone().multiplyScalar(k).add(new Vector3(px, y, pz)), 1.7 * k, opts.isPhone ? 60 : 130);
+          this.scene.add(petals.mesh);
+          this.addUpdater((t) => petals.update(t, this.reduced));
         } else if (prop.type === 'reading-desk') {
           const pages = new BookPages(new Vector3(px, y, pz));
           this.scene.add(pages.group);

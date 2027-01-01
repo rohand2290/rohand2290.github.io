@@ -95,7 +95,7 @@ export const propColors = {
   shroomFoot: mix(rp.subtle, rp.muted, 0.4),
   shroomSpot: rp.text,
   shroomGlow: rp.iris,
-  mycelium: rp.foam,
+  mycelium: mix(rp.foam, rp.pine, 0.62), // dimmer than the mushrooms it joins
   spore: mix(rp.foam, rp.text, 0.4),
   forestTrunk: mix(rp.overlay, rp.pine, 0.12),
   waterDeep: rp.pine,

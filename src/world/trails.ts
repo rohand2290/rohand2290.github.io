@@ -1,6 +1,6 @@
 import type { IslandSpec, WorldSpec } from '../content/types';
 import { IslandGraph } from './graph';
-import { NavGrid, propFootprint, type Cell } from './navGrid';
+import { GRAPH_NODES, NavGrid, propFootprint, type Cell } from './navGrid';
 import { findGridPath } from './pathfinding';
 
 /**
@@ -18,17 +18,27 @@ export const MAX_TRAILS = 160;
 /** What each island's trails lead to: the first of these it has. */
 const HEROES = ['lighthouse', 'helix', 'plaza', 'graph-sculpture', 'brick-building'];
 
+/** Where the main object stands on its island, and half its depth. */
+function hero(spec: IslandSpec): { x: number; z: number; half: number } | null {
+  const p = HEROES.map((t) => spec.props.find((q) => q.type === t)).find(Boolean);
+  if (!p) return null;
+  if (p.type === 'graph-sculpture') {
+    const [x, z, s] = GRAPH_NODES.reduce((a, b) => (b[2] > a[2] ? b : a));
+    return { x: p.at[0] + x, z: p.at[1] + z, half: s / 2 };
+  }
+  return { x: p.at[0], z: p.at[1], half: (propFootprint(p)?.[1] ?? 0) / 2 };
+}
+
 /** The ground just in front of the island's main object. */
 function doorstep(spec: IslandSpec): [number, number] | null {
-  const p = HEROES.map((t) => spec.props.find((q) => q.type === t)).find(Boolean);
-  return p ? [spec.position[0] + p.at[0], spec.position[2] + p.at[1] + (propFootprint(p)?.[1] ?? 0) / 2 + 0.1] : null;
+  const h = hero(spec);
+  return h && [spec.position[0] + h.x, spec.position[2] + h.z + h.half + 0.1];
 }
 
 function heroCell(grid: NavGrid, spec: IslandSpec): Cell | null {
-  const p = HEROES.map((t) => spec.props.find((q) => q.type === t)).find(Boolean);
-  if (!p) return null;
-  const front = (propFootprint(p)?.[1] ?? 0) / 2 + 0.6;
-  const c = grid.localCell(spec.id, p.at[0], p.at[1] + front);
+  const h = hero(spec);
+  if (!h) return null;
+  const c = grid.localCell(spec.id, h.x, h.z + h.half + 0.6);
   return c && grid.nearestWalkable(c);
 }
 

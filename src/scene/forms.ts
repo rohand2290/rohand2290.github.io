@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, ConeGeometry, ExtrudeGeometry, Shape as Outline, SphereGeometry, TorusGeometry, Vector2, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, ConeGeometry, Euler, ExtrudeGeometry, Quaternion, Shape as Outline, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3 } from 'three';
 import { mix, propColors, rosePine as rp } from '../palette';
 import { ball, lathe, Sculpt } from './sculpt';
 import { coverForm, deskForm } from './props/readingDesk';
@@ -9,7 +9,7 @@ import { coverForm, deskForm } from './props/readingDesk';
  * instance color, so most are placed with white or a pale tint.
  */
 
-export type Form = 'prism' | 'pyramid' | 'conic' | 'limb' | 'puff' | 'cabinet' | 'cap' | 'bell' | 'stem' | 'pad' | 'drum' | 'ring' | 'tower' | 'spire' | 'desk' | 'cover' | 'rock0' | 'rock1' | 'rock2';
+export type Form = 'prism' | 'pyramid' | 'conic' | 'log' | 'trunk' | 'spray' | 'puff' | 'cabinet' | 'cap' | 'bell' | 'parasol' | 'bonnet' | 'dome' | 'stem' | 'pad' | 'drum' | 'ring' | 'tower' | 'spire' | 'desk' | 'cover' | 'rock0' | 'rock1' | 'rock2';
 
 type Profile = [number, number][];
 
@@ -20,6 +20,14 @@ export const CAP: Profile = [
 export const BELL: Profile = [
   [0, 0.14], [0.32, 0.1], [0.45, 0.01], [0.485, 0], [0.5, 0.05], [0.485, 0.17], [0.44, 0.36], [0.365, 0.57], [0.26, 0.77], [0.14, 0.93], [0, 1],
 ];
+/** Wide and nearly flat, with a low boss in the middle. */
+export const PARASOL: Profile = [
+  [0, 0.34], [0.34, 0.26], [0.45, 0.04], [0.485, 0], [0.5, 0.1], [0.49, 0.25], [0.43, 0.44], [0.33, 0.58], [0.22, 0.69], [0.13, 0.84], [0.06, 0.96], [0, 1],
+];
+/** A tall pointed hat with a flared hem. */
+export const BONNET: Profile = [
+  [0, 0.1], [0.34, 0.07], [0.45, 0.01], [0.485, 0], [0.5, 0.03], [0.46, 0.1], [0.37, 0.24], [0.29, 0.42], [0.21, 0.62], [0.13, 0.82], [0.06, 0.95], [0, 1],
+];
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -27,13 +35,13 @@ const smooth = (a: number, b: number, x: number) => {
 };
 
 /** Violet at the shoulder, rose at the crown, and pale at the hem where light from the gills comes through. */
-function capForm(profile: Profile): BufferGeometry {
+function capForm(profile: Profile, lit = false): BufferGeometry {
   const body = new Color(mix(rp.iris, rp.highlightHigh, 0.62)), crown = new Color(mix(mix(rp.iris, rp.love, 0.3), rp.highlightHigh, 0.12));
   const hem = new Color(mix(rp.iris, rp.text, 0.6)), under = new Color(mix(rp.iris, rp.foam, 0.5));
   const g = new Sculpt().add(lathe(profile, 48), (p) => {
     const r = Math.hypot(p.x, p.z);
     if (p.y < 0.17 && r < 0.46) return under;
-    const c = body.clone().lerp(crown, smooth(0.35, 0.95, p.y)).lerp(hem, 0.7 * smooth(0.3, 0.02, p.y));
+    const c = body.clone().lerp(crown, smooth(0.35, 0.95, p.y)).lerp(hem, lit ? 0.8 * smooth(0.5, 0.03, p.y) : 0.7 * smooth(0.3, 0.02, p.y));
     // Fine grooves running in from the hem.
     const groove = Math.sin(Math.atan2(p.z, p.x) * 24) > 0 ? 1 : 0;
     return c.multiplyScalar(1 - 0.13 * groove * smooth(0.62, 0.2, p.y));
@@ -185,6 +193,58 @@ function puffForm(): BufferGeometry {
   return g;
 }
 
+/** A blossom tree's trunk, which leans back and sweeps over: the points it runs through, from the roots to the fork. */
+const TRUNK = [[0, -0.15, 0], [0.16, 0.45, -0.06], [0.36, 0.95, -0.15], [0.38, 1.45, -0.18], [0.2, 1.95, -0.15]].map(([x, y, z]) => new Vector3(x, y, z));
+
+/** One smooth tapering sweep, with a few soft ridges winding up it. */
+function trunkForm(): BufferGeometry {
+  const curve = new CatmullRomCurve3(TRUNK), rings = 20, sides = 20;
+  const g = new TubeGeometry(curve, rings, 1, sides, false);
+  const p = g.getAttribute('position'), c = new Vector3(), v = new Vector3(), col: number[] = [];
+  for (let i = 0; i < p.count; i++) {
+    const u = Math.floor(i / (sides + 1)) / rings, a = ((i % (sides + 1)) / sides) * Math.PI * 2;
+    const ridge = Math.sin(a * 5 + u * 3.5);
+    const r = (0.17 + 0.2 * (1 - u) ** 3 + 0.05 * (1 - u)) * (1 + 0.07 * ridge * (1 - 0.5 * u));
+    curve.getPointAt(u, c);
+    v.fromBufferAttribute(p, i).sub(c).multiplyScalar(r).add(c);
+    p.setXYZ(i, v.x, v.y, v.z);
+    const t = 0.94 + 0.07 * ridge;
+    col.push(t, t, t);
+  }
+  g.computeVertexNormals();
+  // The seam is one line on the bark, so both its sides must shade alike.
+  const n = g.getAttribute('normal');
+  for (let k = 0; k <= rings; k++) {
+    const i = k * (sides + 1), j = i + sides;
+    v.fromBufferAttribute(n, i).add(c.fromBufferAttribute(n, j)).normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+    n.setXYZ(j, v.x, v.y, v.z);
+  }
+  g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3));
+  g.deleteAttribute('uv');
+  return g;
+}
+
+/** A spray of loose petals facing +y. They all shade like the surface they lie on, so they fray its outline without looking like lumps. */
+function sprayForm(): BufferGeometry {
+  const pos: number[] = [], nor: number[] = [], col: number[] = [];
+  const q = new Quaternion(), e = new Euler(), v = new Vector3();
+  for (let i = 0; i < 20; i++) {
+    const a = i * 2.39996, d = 0.46 * Math.sqrt((i + 0.3) / 20), k = Math.abs(Math.sin(i * 12.99) * 437.5) % 1;
+    q.setFromEuler(e.set(Math.sin(a) * (0.35 + 0.7 * k), a, -Math.cos(a) * (0.35 + 0.7 * k)));
+    const at = (j: number) => v.set(Math.cos((j / 7) * Math.PI * 2) * 0.115, 0, Math.sin((j / 7) * Math.PI * 2) * 0.085).applyQuaternion(q).add(new Vector3(Math.cos(a) * d, 0.02 + 0.09 * k, Math.sin(a) * d)).toArray();
+    const t = 0.95 + 0.1 * k;
+    for (let j = 1; j < 6; j++) for (const w of [[0, j + 1, j], [0, j, j + 1]]) for (const c of w) {
+      pos.push(...at(c));
+      nor.push(0, 1, 0);
+      col.push(t, t, t);
+    }
+  }
+  const g = new BufferGeometry();
+  for (const [name, list] of [['position', pos], ['normal', nor], ['color', col]] as const) g.setAttribute(name, new BufferAttribute(new Float32Array(list), 3));
+  return g;
+}
+
 export function makeForm(form: Form): BufferGeometry {
   switch (form) {
     // A gable roof with its ridge along x, and a four-sided spire.
@@ -196,12 +256,18 @@ export function makeForm(form: Form): BufferGeometry {
     }
     // A round roof, a little swept at the eaves.
     case 'conic': return new Sculpt().add(lathe([[0, -0.5], [0.47, -0.5], [0.5, -0.47], [0.36, -0.2], [0.17, 0.2], [0, 0.5]], 32), '#ffffff').geometry();
-    // A length of branch, thinner at the far end.
-    case 'limb': return new Sculpt().add(lathe([[0.5, -0.5], [0.4, 0], [0.34, 0.5], [0.2, 0.58], [0, 0.62]], 14), '#ffffff').geometry();
+    // A length of branch with round ends, so that a run of them reads as one.
+    case 'log': return new Sculpt().add(lathe([[0, -0.6], [0.3, -0.57], [0.47, -0.5], [0.5, -0.4], [0.5, 0.4], [0.47, 0.5], [0.3, 0.57], [0, 0.6]], 14), '#ffffff').geometry();
+    case 'trunk': return trunkForm();
+    case 'spray': return sprayForm();
     case 'puff': return puffForm();
     case 'cabinet': return new Sculpt().add(extruded(CABINET), '#ffffff').geometry();
     case 'cap': return capForm(CAP);
     case 'bell': return capForm(BELL);
+    case 'parasol': return capForm(PARASOL);
+    case 'bonnet': return capForm(BONNET);
+    // The giant's cap: light from its gills climbs halfway up it.
+    case 'dome': return capForm(CAP, true);
     case 'stem': return stemForm();
     case 'pad': return new Sculpt().add(ball(0, 12), '#ffffff').geometry();
     // A round slab with crisp edges: the caps and wall are separate, so shading breaks at the rim.

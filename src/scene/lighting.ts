@@ -759,9 +759,10 @@ void main() {
 
 /**
  * Draws the shadow map and the ground map. Call once, with only the static world in the scene.
- * `terrain` is left out of the contact shade so the lawns don't darken themselves.
+ * `terrain` is left out of the contact shade so the lawns don't darken themselves, and
+ * so is `overhead`: the heads of the trees cast shadows but touch nothing.
  */
-export function bakeLighting(renderer: WebGLRenderer, scene: Scene, terrain: Object3D, isPhone: boolean) {
+export function bakeLighting(renderer: WebGLRenderer, scene: Scene, terrain: Object3D, overhead: Object3D[], isPhone: boolean) {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const i of world.uIslands.value) {
     if (i.z <= 0) continue;
@@ -785,11 +786,11 @@ export function bakeLighting(renderer: WebGLRenderer, scene: Scene, terrain: Obj
   renderer.setRenderTarget(all);
   renderer.clear();
   renderer.render(scene, down);
-  terrain.visible = false;
+  for (const o of [terrain, ...overhead]) o.visible = false;
   renderer.setRenderTarget(props);
   renderer.clear();
   renderer.render(scene, down);
-  terrain.visible = true;
+  for (const o of [terrain, ...overhead]) o.visible = true;
 
   world.uGroundRect.value.set(x0, z0, 1 / span, 0);
   const ground = new WebGLRenderTarget(size, size, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });

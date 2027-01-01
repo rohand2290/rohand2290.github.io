@@ -1,9 +1,9 @@
-import { Matrix4, Quaternion, Vector3 } from 'three';
+import { CatmullRomCurve3, Matrix4, Quaternion, Vector3 } from 'three';
 import { mix, rosePine, palette, propColors } from '../../palette';
 import type { PropSpec } from '../../content/types';
 import { ISO_RIGHT } from '../camera';
 import { boulder, type VoxelBatch } from '../voxels';
-import { BELL, CAP, TOWER, towerWidth } from '../forms';
+import { BELL, BONNET, CAP, PARASOL, TOWER, towerWidth } from '../forms';
 import type { LightRig } from '../../weather/lights';
 import { bench, blossomTree, boulders, cottage, crates, lampPost, lookout, marquee, path, pine, plaza, rowboat, shrubs, stringLights, vending } from './scenery';
 import { readingDesk } from './readingDesk';
@@ -352,7 +352,14 @@ interface ShroomOpts {
   angle?: number;
   /** Small mushrooms get a rounder, bell-shaped cap instead of the big flat one. */
   bell?: boolean;
+  /** Or a cap shape of its own. */
+  shape?: 'parasol' | 'bonnet';
   glow?: boolean;
+  /** A color its cap leans toward, and how far (0 to 1). */
+  tint?: string;
+  tintBy?: number;
+  /** The one giant: a taller dome, a beaded hem and far more light. */
+  giant?: boolean;
 }
 
 /**
@@ -367,23 +374,26 @@ function shroom(ctx: PropContext, x: number, y: number, z: number, h: number, ca
 
   // Stem, from a bulb in the grass to a flare under the cap.
   const foot = capW * (bell ? 0.36 : 0.32);
-  f.box(solid.of('stem'), 0, h * 0.5, 0, foot, h, foot, '#ffffff', rand() * 6);
+  f.box((opts.giant ? glow : solid).of('stem'), 0, h * 0.5, 0, foot, h, foot, '#ffffff', rand() * 6);
 
   // Glowing gills, then the cap over them. No two are quite the same width, height or tint.
-  const outline = bell ? BELL : CAP;
-  const capH = capW * (bell ? 0.66 : 0.42) * (0.92 + rand() * 0.2);
+  const outline = opts.shape === 'parasol' ? PARASOL : opts.shape === 'bonnet' ? BONNET : bell ? BELL : CAP;
+  const tall = opts.shape === 'parasol' ? 0.26 : opts.shape === 'bonnet' ? 0.74 : bell ? 0.66 : opts.giant ? 0.5 : 0.42;
+  const capH = capW * tall * (0.92 + rand() * 0.2);
   const y0 = h - capH * 0.14;
   f.box(emissive.of('drum'), 0, h - 0.01, 0, capW * 0.7, 0.03, capW * 0.7, propColors.shroomGill);
   // Their light catches the lip of the hem.
   f.box(emissive.of('ring'), 0, y0 + capH * 0.015, 0, capW * 0.965, capW * 0.9, capW * 0.965, mix(rosePine.iris, rosePine.highlightHigh, 0.25));
-  const tint = mix('#ffffff', rand() < 0.5 ? rosePine.rose : rosePine.iris, rand() * 0.35);
-  f.box(glow.of(bell ? 'bell' : 'cap'), 0, y0 + capH / 2, 0, capW, capH, capW, tint, rand() * 6);
+  const lean = rand() < 0.5 ? rosePine.rose : rosePine.iris, by = rand() * 0.35;
+  const tint = mix('#ffffff', opts.tint ?? lean, opts.tintBy ?? by);
+  f.box(glow.of(opts.giant ? 'dome' : opts.shape ?? (bell ? 'bell' : 'cap')), 0, y0 + capH / 2, 0, capW, capH, capW, tint, rand() * 6);
 
   // Pale warts lying flat on the dome, larger toward the crown.
-  const spots = bell ? 4 : 9;
+  const spots = bell ? 4 : opts.giant ? 17 : 9;
   const swirl = rand() * 6;
   for (let k = 0; k < spots; k++) {
-    const u = k === 0 ? 0.12 : 0.3 + 0.55 * ((k * 0.618 + rand() * 0.2) % 1); // how far out from the middle
+    // How far out from the middle: the giant's are spread evenly over its whole dome.
+    const u = opts.giant ? 0.9 * Math.sqrt((k + 0.4) / spots) : opts.shape === 'bonnet' ? 0.55 + 0.3 * rand() : k === 0 ? 0.12 : 0.3 + 0.55 * ((k * 0.618 + rand() * 0.2) % 1);
     const a = swirl + k * 2.39996 + rand() * 0.5;
     // Find that point on the outline (listed from the hem in to the crown).
     const r = u * 0.5;
@@ -392,10 +402,20 @@ function shroom(ctx: PropContext, x: number, y: number, z: number, h: number, ca
     const [r1, v1] = outline[q], [r0, v0] = outline[q - 1];
     const v = v1 + ((v0 - v1) * (r - r1)) / (r0 - r1);
     const slope = Math.atan2((v1 - v0) * capH, (r0 - r1) * capW);
-    const d = capW * (0.15 - 0.09 * u) * (0.75 + rand() * 0.5);
+    const d = capW * (opts.giant ? 0.1 - 0.06 * u : 0.15 - 0.09 * u) * (0.75 + rand() * 0.5);
     f.lay(glow.of('pad'), Math.cos(a) * r * capW, y0 + v * capH, Math.sin(a) * r * capW, a, slope, d, propColors.shroomSpot);
   }
 
+  if (opts.giant) {
+    // Drops of light hang from the hem, and a pale frill rings the stem.
+    for (let k = 0; k < 26; k++) {
+      const a = (k / 26 + 0.05 * rand()) * Math.PI * 2, d = 0.05 + 0.1 * rand() ** 2;
+      f.box(emissive.of('pad'), Math.cos(a) * capW * 0.47, y0 - 0.04 - rand() ** 2 * 0.9, Math.sin(a) * capW * 0.47, d, d * 1.5, d, propColors.shroomGill);
+    }
+    f.box(glow.of('bell'), 0, h * 0.7, 0, foot * 1.35, h * 0.1, foot * 1.35, mix('#ffffff', rosePine.text, 0.6));
+    lights.addLamp(ctx.islandId, f.point(1.1, h * 0.35, 1.1), capW * 1.7, mix(propColors.shroomGlow, rosePine.foam, 0.45), 2.8);
+    lights.addHalo(ctx.islandId, f.point(0, h * 0.95, 0), capW * 2.8, propColors.shroomGlow, 0.18);
+  }
   if (opts.glow !== false) {
     // The glow lives under the cap, so it lights the stem and the grass around the foot.
     lights.addLamp(ctx.islandId, f.point(0, h * 0.72, 0), capW * 1.7 + 1, propColors.shroomGlow, 1.0);
@@ -405,15 +425,19 @@ function shroom(ctx: PropContext, x: number, y: number, z: number, h: number, ca
 
 /** Little companions crowded round each Grove mushroom: [dx, dz, size]. Index matches GRAPH_NODES. */
 const GROVE_COMPANIONS: [number, number, number][][] = [
-  [[0.7, 0.45, 0.24], [-0.35, 0.7, 0.16]],
-  // ProteinLens: a tight cluster, like the protein clusters it finds.
-  [[0.85, 0.35, 0.34], [-0.55, 0.8, 0.26], [0.45, 0.85, 0.2], [0.95, -0.35, 0.16]],
-  [[-0.6, 0.55, 0.2], [0.55, 0.45, 0.14]],
+  [[0.75, 0.4, 0.2], [-0.8, 0.15, 0.13]],
+  // ProteinLens: a tight cluster at the giant's foot, like the protein clusters it finds.
+  [[1.75, -0.15, 0.5], [2.15, -0.95, 0.26], [1.5, 0.55, 0.16]],
+  [[0.55, 0.35, 0.12]],
   // SchemaLoom: a row of mushrooms stepping down in size, one branch of a DAG.
-  [[0.75, 0.5, 0.36], [1.4, 0.95, 0.26], [1.95, 1.3, 0.17]],
+  [[-0.6, 0.75, 0.34], [-1.1, 1.2, 0.22], [-1.5, 1.55, 0.13]],
   // CytoFlow: a straight line of small ones running out, a pipeline.
-  [[0.8, 0.15, 0.24], [1.45, 0.3, 0.24], [2.1, 0.45, 0.24]],
+  [[0.85, 0.15, 0.24], [1.5, 0.3, 0.24], [2.15, 0.45, 0.24]],
 ];
+/** And its own kind of cap. */
+const GROVE_CAPS: ShroomOpts['shape'][] = ['parasol', undefined, 'bonnet', undefined, 'parasol'];
+/** Each cluster has its own tint, so the giant stands apart from the rest. */
+const GROVE_TINTS = [rosePine.foam, rosePine.highlightHigh, rosePine.gold, rosePine.rose, rosePine.iris];
 
 // Mycelium threads that link the mushrooms underground: the Grove's graph edges.
 
@@ -430,11 +454,19 @@ function mycelium(ctx: PropContext, a: Vector3, b: Vector3, seed: number) {
     const wobble = i === 0 || i === steps ? 0 : (rand() - 0.5) * 0.5;
     pts.push(a.clone().addScaledVector(dir, u).addScaledVector(side, wobble));
   }
+  // One winding thread, thickest in the middle and thinning to nothing at each foot, with hairs that curl away from it.
+  const line = new CatmullRomCurve3(pts).getPoints(steps * 4);
+  for (let k = 0; k < line.length - 1; k++) {
+    const w = 0.02 + 0.05 * Math.sin((Math.PI * (k + 0.5)) / (line.length - 1));
+    emissive.plank(line[k], line[k + 1], w, 0.03, propColors.mycelium);
+  }
   for (let i = 0; i < steps; i++) {
-    emissive.plank(pts[i], pts[i + 1], 0.07, 0.03, propColors.mycelium);
-    if (i > 0 && rand() < 0.55) {
-      const hair = pts[i].clone().addScaledVector(side, (rand() < 0.5 ? -1 : 1) * (0.25 + rand() * 0.3)).addScaledVector(dir, (rand() - 0.5) * 0.05);
-      emissive.plank(pts[i], hair, 0.04, 0.025, propColors.mycelium);
+    if (i > 0 && rand() < 0.45) {
+      const out = rand() < 0.5 ? -1 : 1, along = dir.clone().normalize();
+      const bend = pts[i].clone().addScaledVector(side, out * 0.16).addScaledVector(along, 0.16);
+      const tip = bend.clone().addScaledVector(side, out * 0.1).addScaledVector(along, 0.26);
+      emissive.plank(pts[i], bend, 0.035, 0.025, propColors.mycelium);
+      emissive.plank(bend, tip, 0.02, 0.025, propColors.mycelium);
     }
     if (rand() < 0.5) {
       const sp = pts[i].clone().lerp(pts[i + 1], rand());
@@ -449,14 +481,15 @@ function mycelium(ctx: PropContext, a: Vector3, b: Vector3, seed: number) {
  * by mycelium threads in the grass, with spores drifting in the air above the caps.
  */
 function graphSculpture(ctx: PropContext, p: Vector3) {
-  const { emissive, solid, lights } = ctx;
+  const { emissive, lights } = ctx;
   const nodes = GRAPH_NODES.map(([x, z, s]) => ({ pos: new Vector3(p.x + x, p.y, p.z + z), s }));
   GRAPH_EDGES.forEach(([a, b], i) => {
     mycelium(ctx, nodes[a].pos.clone().setY(p.y + 0.03), nodes[b].pos.clone().setY(p.y + 0.03), 101 + i * 17);
   });
   nodes.forEach((n, i) => {
     const { h, capW } = groveShroom(n.s);
-    shroom(ctx, n.pos.x, p.y, n.pos.z, h, capW, 7 + i * 13);
+    const giant = n.s > 1;
+    shroom(ctx, n.pos.x, p.y, n.pos.z, h, capW, 7 + i * 13, { giant, shape: GROVE_CAPS[i], tint: GROVE_TINTS[i], tintBy: giant ? 0 : 0.5 });
     // Companions sprout from the big one's foot and lean away from it, like the reference cluster.
     GROVE_COMPANIONS[i].forEach(([dx, dz, s], k) => {
       const c = groveShroom(s);
@@ -465,19 +498,12 @@ function graphSculpture(ctx: PropContext, p: Vector3) {
         lean: out,
         angle: 0.16 + 0.12 * ((k * 0.37) % 1),
         bell: true,
+        shape: GROVE_CAPS[i] === 'bonnet' ? 'bonnet' : undefined,
         glow: false,
+        tint: GROVE_TINTS[i],
+        tintBy: giant ? 0.25 : 0.55,
       });
     });
-    // Grass tufts round the base.
-    const rand = seeded(500 + i);
-    for (let k = 0; k < 5; k++) {
-      const a = rand() * Math.PI * 2;
-      const r = n.s * 0.6 + rand() * 0.7;
-      const tx = n.pos.x + Math.cos(a) * r;
-      const tz = n.pos.z + Math.sin(a) * r;
-      const th = 0.15 + rand() * 0.2;
-      solid.beam(new Vector3(tx, p.y, tz), new Vector3(tx + (rand() - 0.5) * 0.15, p.y + th, tz + (rand() - 0.5) * 0.15), 0.06, propColors.tuft);
-    }
   });
   // Spores hanging in the air over the caps.
   const rand = seeded(9001);

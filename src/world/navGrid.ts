@@ -29,7 +29,7 @@ export function propFootprint(p: PropSpec): [number, number] | null {
     case 'lab-building':
       return [3.6, 3.8];
     case 'tree':
-      return [0.3, 0.3];
+      return [1.0, 1.0];
     case 'forest-tree':
       return [0.4, 0.4];
     case 'mushroom':
@@ -78,11 +78,11 @@ export function groveShroom(s: number) {
 
 /** The glowing mushrooms of the Grove, relative to the sculpture's position: [x, z, size]. */
 export const GRAPH_NODES: [number, number, number][] = [
-  [-4.4, 0.3, 0.6],
-  [-3.0, -4.7, 0.9],
-  [-2.9, 4.2, 0.5],
-  [1.25, 2.7, 0.62],
-  [3.2, -3.3, 0.6],
+  [-5.4, 1.5, 0.42],
+  [-2.3, -2.7, 1.75], // the giant the whole Grove gathers round
+  [-1.5, 4.7, 0.3],
+  [2.3, 3.0, 0.5],
+  [4.0, -2.6, 0.6],
 ];
 
 /** Which of them the glowing roots join. */

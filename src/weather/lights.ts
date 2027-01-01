@@ -310,7 +310,7 @@ void main() {
     // Grove spores and cap spots: each fades between dim and bright, out of step with the rest.
     if (this.emissiveMesh?.instanceColor && this.twinkles.length) {
       for (const w of this.twinkles) {
-        const k = still ? 0.8 : 0.3 + 0.7 * Math.pow(0.5 + 0.5 * Math.sin(t * w.rate + w.phase), 2);
+        const k = still ? 0.85 : 0.62 + 0.38 * Math.pow(0.5 + 0.5 * Math.sin(t * w.rate + w.phase), 2);
         this.emissiveMesh.setColorAt(w.index, this.c.copy(w.color).multiplyScalar(k));
       }
       this.emissiveMesh.instanceColor.needsUpdate = true;
