@@ -7,6 +7,8 @@ import {
   ShaderMaterial,
   UnsignedIntType,
   Vector2,
+  Vector3,
+  Vector4,
   WebGLRenderTarget,
   type Camera,
   type Scene,
@@ -14,7 +16,9 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { NOISE_GLSL, world } from './lighting';
+import { mix, rosePine as rp } from '../palette';
+import { lin, NOISE_GLSL, SHAFTS, world } from './lighting';
+import { ISO_RIGHT, ISO_UP } from './camera';
 
 /**
  * From the linear HDR scene to the screen: a restrained bloom (only what is brighter than a lit
@@ -204,6 +208,7 @@ void main() {
 
 const FINAL = /* glsl */ `
 uniform sampler2D tScene;
+uniform sampler2D tDepth;
 uniform sampler2D tBloom;
 uniform sampler2D uSkyTex;
 uniform float uBloom;
@@ -212,8 +217,32 @@ uniform float uFocus;
 uniform float uMaxPx;
 uniform float uSeed;
 uniform float uAspect;
+/** The view in screen-plane world units: center, then width and height. */
+uniform vec4 uView;
+/** Each shaft in the same units: a point it passes through, and its radius. */
+uniform vec3 uBeams[${SHAFTS}];
+uniform vec2 uBeamDir;
+uniform vec3 uBeamCol;
+uniform float uShafts;
+uniform float uTime;
 varying vec2 vUv;
 ${NOISE_GLSL}
+/** Sun in the wet air: soft-edged bands from the upper left that end where they land. */
+float shafts() {
+  vec2 p = uView.xy + (vUv - 0.5) * uView.zw;
+  float sum = 0.0;
+  for (int k = 0; k < ${SHAFTS}; k++) {
+    vec2 d = p - uBeams[k].xy;
+    float along = dot(d, uBeamDir), r = uBeams[k].z;
+    float across = dot(d, vec2(-uBeamDir.y, uBeamDir.x)) / r;
+    across *= 1.0 + 0.012 * max(along, 0.0); // they narrow toward the gap they come from
+    if (abs(across) > 1.0) continue;
+    // A few streaks of different brightness make up each one.
+    float streak = 0.2 + 0.8 * smoothstep(0.3, 0.66, vnoise(vec2(across * 3.4 + float(k) * 7.0, uTime * 0.05)));
+    sum += smoothstep(1.0, 0.7, abs(across)) * streak * smoothstep(-r * 0.7, r * 1.1, along) * (0.45 + 0.55 * smoothstep(8.0, 34.0, along)) * smoothstep(75.0, 30.0, along);
+  }
+  return sum;
+}
 vec3 filmic(vec3 c) {
   // A soft shoulder from 0.6 up. Half of it is applied to brightness alone, which keeps gold gold.
   const float A = 0.6;
@@ -237,6 +266,8 @@ void main() {
   // Thin mist in front of everything, from the sky pass.
   vec4 sky = texture2D(uSkyTex, vUv);
   c = mix(c, sky.rgb * 1.3, sky.a * 0.16);
+  float open = mix(0.3, 1.0, step(0.9999, texture2D(tDepth, vUv).r)); // mostly behind the islands, so they keep their darks
+  c += uBeamCol * shafts() * uShafts * open * smoothstep(0.97, 0.72, vUv.y); // none behind the name and buttons
   vec2 v = (vUv - vec2(0.5, 0.52)) * vec2(mix(1.0, uAspect, 0.35), 1.0);
   c *= mix(1.0, 0.55, smoothstep(0.35, 0.95, length(v) * 1.25));
   c = pow(filmic(c * 1.18), vec3(1.0 / 2.2));
@@ -314,6 +345,7 @@ export class PostFx {
     this.up = pass(UP, { tSrc: { value: null }, uTexel: { value: new Vector2() }, uGain: { value: 1 } }, AdditiveBlending);
     this.final = pass(FINAL, {
       tScene: { value: this.sceneRT.texture },
+      tDepth: { value: this.sceneRT.depthTexture },
       tBloom: { value: this.mips[0].texture },
       uSkyTex: world.uSkyTex,
       uBloom: { value: 0.38 },
@@ -322,6 +354,12 @@ export class PostFx {
       uMaxPx: { value: 0 },
       uSeed: { value: 0 },
       uAspect: { value: 1 },
+      uView: { value: new Vector4() },
+      uBeams: { value: world.uShaftAt.value.map(() => new Vector3()) },
+      uBeamDir: { value: new Vector2(world.uKeyDir.value.dot(ISO_RIGHT), world.uKeyDir.value.dot(ISO_UP)).normalize() },
+      uBeamCol: { value: lin(mix(rp.gold, rp.text, 0.3), 0.17) },
+      uShafts: world.uShafts,
+      uTime: world.uTime,
     });
   }
 
@@ -337,6 +375,16 @@ export class PostFx {
     this.final.uniforms.uTexel.value.set(1 / W, 1 / H);
     this.final.uniforms.uAspect.value = w / h;
     world.uRes.value.set(W, H);
+  }
+
+  /** What the camera sees, in screen-plane world units, so the shafts stay put as it moves. */
+  view(cx: number, cy: number, w: number, h: number) {
+    const u = this.final.uniforms;
+    u.uView.value.set(cx, cy, w, h);
+    world.uShaftAt.value.forEach((s, i) => {
+      const p = new Vector3(s.x, s.y, s.z);
+      u.uBeams.value[i].set(p.dot(ISO_RIGHT), p.dot(ISO_UP), Math.max(s.w, 0.001));
+    });
   }
 
   /** Where the eye is: the tilt-shift band eases toward this screen height (0 top, 1 bottom). */

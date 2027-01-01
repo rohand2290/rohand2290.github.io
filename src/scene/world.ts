@@ -25,7 +25,7 @@ import { ROYCE_CAT_SEAT } from './props';
 import { BookPages } from './props/readingDesk';
 import { buildIsland, type IslandRecord } from './islands';
 import { TerrainBatch } from './terrain';
-import { bakeLighting, emissiveMaterial, islandBobAt, litMaterial, MAX_ISLANDS, setLightingTier, setMood, world as shared } from './lighting';
+import { bakeLighting, emissiveMaterial, islandBobAt, litMaterial, MAX_ISLANDS, placeShafts, setLightingTier, setMood, world as shared } from './lighting';
 import { isForm, VoxelBatch } from './voxels';
 import { Waterfalls } from './waterfall';
 import { PostFx } from './postfx';
@@ -127,6 +127,7 @@ export class World {
     this.renderer.setClearColor(0x000000, 1);
     setLightingTier(opts.isPhone);
     setMood(false);
+    placeShafts(opts.spec.islands);
     opts.spec.islands.slice(0, MAX_ISLANDS).forEach((spec, i) => {
       const [x, y, z] = spec.position;
       shared.uIslands.value[i].set(x, z, spec.footprint / 2 + 1, 0);
@@ -230,10 +231,11 @@ export class World {
     const r = this.opts.freeRect(false);
     const { w, h } = this.freeRectSize(r);
     const b = this.iso.bounds;
-    const scale = Math.min(w / (b.x1 - b.x0), h / (b.y1 - b.y0));
+    // The rock's undersides fade into haze, and the corners of the hit boxes are empty, so the view can come in past both.
+    const scale = Math.min((w * 1.06) / (b.x1 - b.x0), (h * 1.14) / (b.y1 - b.y0));
     this.fitScale = scale;
     this.iso.minScale = scale * 0.7;
-    this.iso.maxScale = scale * 2.8;
+    this.iso.maxScale = scale * 3.2;
     const view = this.iso.viewFor((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (r.left + r.right) / 2, (r.top + r.bottom) / 2, scale);
     this.iso.animateTo(view, dur);
     this.focusOn((r.top + r.bottom) / 2, dur === 0);
@@ -255,9 +257,8 @@ export class World {
     const b = screenPlaneBounds(corners(island));
     const bw = b.x1 - b.x0;
     const bh = b.y1 - b.y0;
-    // Never zoom in past the current view; zoom out if the island would not fit beside the note.
-    let scale = Math.max(this.iso.scale, this.fitScale);
-    scale = Math.min(scale, (w * 0.9) / bw, (h * 0.9) / bh);
+    // Come in close: the island fills the space it has, rim to rim.
+    let scale = Math.min((w * 1.02) / bw, (h * 1.02) / bh, this.iso.maxScale);
     scale = Math.max(scale, this.iso.minScale);
     const view = this.iso.viewFor((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (r.left + r.right) / 2, (r.top + r.bottom) / 2, scale);
     this.iso.animateTo(view, dur);
@@ -290,7 +291,7 @@ export class World {
       // The first time the character moves, zoom in a little from the overview so it reads clearly.
       if (!this.hasFollowed) {
         this.hasFollowed = true;
-        const scale = Math.min(this.iso.maxScale, Math.max(this.iso.scale, this.fitScale * 1.6));
+        const scale = Math.min(this.iso.maxScale, Math.max(this.iso.scale, this.fitScale * 1.9));
         this.iso.animateTo([this.iso.cx, this.iso.cy, scale], 600);
       }
     }
@@ -406,6 +407,7 @@ export class World {
     this.dirty = true;
     const rain: RainMode = mode === 'clear' ? 'none' : mode;
     this.rain.setMode(rain);
+    shared.uShafts.value = mode === 'storm' ? 1 : mode === 'drizzle' ? 0.8 : 0.5;
     shared.uRain.value = mode === 'storm' ? 1 : mode === 'drizzle' ? 0.45 : 0;
     shared.uWet.value = mode === 'clear' ? 0.75 : 1;
   }
@@ -541,6 +543,7 @@ export class World {
       if (!this.reduced) shared.uTime.value = t;
       shared.uPx.value = 1 / (this.iso.scale * this.renderer.getPixelRatio());
       this.sky.render(this.renderer, this.iso.cx / 60, this.iso.cy / 60);
+      this.fx.view(this.iso.cx, this.iso.cy, this.iso.width / this.iso.scale, this.iso.height / this.iso.scale);
       this.fx.render(this.scene, this.iso.camera, this.reduced);
       this.dirty = false;
       this.watchPerformance(now, dt);

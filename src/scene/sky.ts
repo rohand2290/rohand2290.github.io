@@ -1,6 +1,6 @@
 import { Color, HalfFloatType, NoBlending, ShaderMaterial, Vector2, WebGLRenderTarget, type WebGLRenderer } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { mix, rosePine as rp } from '../palette';
+import { mix, palette, rosePine as rp } from '../palette';
 import { lin, NOISE_GLSL, world } from './lighting';
 
 /**
@@ -26,6 +26,9 @@ uniform vec3 uShade;
 uniform vec3 uLit;
 uniform vec3 uGlowCol;
 uniform vec3 uMist;
+uniform vec3 uEdge;
+uniform vec3 uIslet;
+uniform vec3 uLawn;
 ${NOISE_GLSL}
 /** Distance to the nearest of a scatter of points: inverted, it makes round heads of cloud. */
 float cell(vec2 p) {
@@ -50,6 +53,7 @@ float bank(vec2 p, float seed, float gap, float wide) {
     vec2 v = p - vec2((id + 0.5 + (b - 0.5) * 0.3) * wide, (b - 0.5) * 0.7);
     float w = 0.8 + 0.5 * a, lean = (b - 0.5) * 0.9;
     v.y *= v.y > 0.0 ? 1.0 : wide < 3.0 ? 0.5 : 2.1; // in the sea the bodies reach down into the haze, so no sky shows under them
+    v.y /= wide < 3.0 || v.y < 0.0 ? 1.0 : 1.0 + 0.75 * a; // some high clouds pile up into towers
     for (int j = 0; j < 7; j++) {
       float x = float(j) / 3.0 - 1.0;
       float h = hash21(vec2(id * 7.0 + float(j), seed + 3.0));
@@ -59,11 +63,30 @@ float bank(vec2 p, float seed, float gap, float wide) {
   }
   // Smaller heads crowd the crowns; the base stays smooth.
   float crown = smoothstep(-0.15, 0.25, p.y);
-  d += (cell(p * 2.3 + seed) - 0.6) * mix(0.1, 0.26, crown);
+  d += (cell(p * 2.3 + seed) - 0.6) * mix(0.06, 0.17, crown);
   #if OCTAVES > 2
-  d += (cell(p * 5.2 + seed * 3.0) - 0.6) * 0.1 * crown;
+  d += (cell(p * 5.2 + seed * 3.0) - 0.6) * 0.06 * crown;
   #endif
   return d;
+}
+/** A far-off islet seen from above, like the near ones: an oval lawn with a few trees, on rock that tapers to
+ *  a blunt point. x: cover, y: how much of it is lawn and leaf rather than rock. */
+vec2 islet(vec2 p, float id) {
+  float a = hash21(vec2(id, 2.0)), b = hash21(vec2(id, 4.0));
+  float w = 0.6 + 0.8 * a, x = p.x / w;
+  float rim = sqrt(max(1.0 - x * x, 0.0)) * (0.26 + 0.05 * sin(p.x * 5.0 + id * 3.0));
+  float lawn = smoothstep(0.0, 0.05, rim - abs(p.y));
+  float lean = x - (b - 0.5) * 0.5;
+  float keel = (0.75 + 0.35 * a) * pow(max(1.0 - lean * lean, 0.0), 1.6) * (0.8 + 0.3 * vnoise(vec2(p.x * 4.0, id * 7.0)));
+  float rock = smoothstep(0.0, 0.06, min(p.y + max(keel, rim), -p.y)) * smoothstep(1.0, 0.97, abs(x));
+  float leaf = 0.0;
+  for (int t = 0; t < 3; t++) {
+    float h = hash21(vec2(id, 5.0 + float(t))), r = 0.08 + 0.17 * h * h;
+    vec2 at = vec2((b - 0.5) * 0.7 + (float(t) - 1.0) * 0.27, 0.14 + 0.16 * h);
+    leaf = max(leaf, smoothstep(0.0, 0.05, r - length((p - at) * vec2(1.0, 0.8))));
+  }
+  float green = max(lawn * 0.75, leaf);
+  return vec2(max(green > 0.0 ? max(lawn, leaf) : 0.0, rock), green);
 }
 float fbm(vec2 p) { return vnoise(p) * 0.6 + vnoise(p * 2.1 + 5.0) * 0.4; }
 void main() {
@@ -71,8 +94,9 @@ void main() {
   vec2 q = vec2(vUv.x * uAspect, y);
   vec3 col = mix(uLowCol, uMidCol, smoothstep(0.0, 0.45, y));
   col = mix(col, uTopCol, smoothstep(0.4, 1.0, y));
-  // A pale break in the weather, low behind the islands.
-  col += uGlowCol * exp(-pow((y - 0.42) * 3.2, 2.0)) * exp(-pow((vUv.x - 0.55) * 1.5, 2.0));
+  // The sun stands low behind the clouds on the left: a wide warm glow, and haze along the horizon.
+  vec2 sun = vec2((vUv.x - 0.06) * 0.95, (y - 0.56) * 1.5);
+  col += uGlowCol * (exp(-dot(sun, sun) * 3.2) + 0.45 * exp(-pow((y - 0.4) * 3.6, 2.0))) * smoothstep(1.0, 0.72, y);
 
   vec3 air = col; // what distant clouds fade toward: never the clouds behind them
   float narrow = mix(1.55, 1.0, smoothstep(0.5, 1.4, uAspect));
@@ -80,25 +104,37 @@ void main() {
     float k = max(float(i), 0.0) / 5.0;
     bool sea = i > 1;
     float foot = i < 0 ? 0.68 : i == 0 ? 0.8 : i == 1 ? 0.56 : i == 2 ? 0.27 : i == 3 ? 0.16 : i == 4 ? 0.05 : -0.07;
-    float scale = (i < 0 ? 9.5 : i == 0 ? 7.0 : i == 1 ? 5.4 : i == 2 ? 7.0 : i == 3 ? 5.8 : i == 4 ? 4.8 : 4.0) * narrow;
+    float scale = (i < 0 ? 8.0 : i == 0 ? 5.6 : i == 1 ? 4.4 : i == 2 ? 5.6 : i == 3 ? 4.6 : i == 4 ? 3.8 : 3.3) * narrow;
     float seed = float(i) * 3.7 + 1.0;
+    if (i == 0 || i == 2) { // islets hang between the layers, the farther ones fainter
+      for (int n = 0; n < 4; n++) {
+        float id = float(n) + (i == 0 ? 0.0 : 4.0);
+        float size = i == 0 ? 34.0 + 26.0 * hash21(vec2(id, 1.0)) : 15.0 + 15.0 * hash21(vec2(id, 1.0));
+        vec2 at = vec2((n == 0 ? 0.05 : n == 1 ? 0.3 : n == 2 ? 0.9 : 0.96) * uAspect + 0.06 * (hash21(vec2(id, 7.0)) - 0.5), i == 0 ? 0.62 + 0.2 * hash21(vec2(id, 8.0)) : 0.4 + 0.27 * hash21(vec2(id, 9.0)));
+        vec2 s = islet((q + vec2(uPan.x, clamp(uPan.y, -1.0, 1.0) * 0.1) * (i == 0 ? 0.06 : 0.14) - at) * size, id);
+        col = mix(col, mix(mix(uIslet, uLawn, s.y), air, i == 0 ? 0.55 : 0.28), s.x);
+      }
+    }
     vec2 p = vec2(q.x + uPan.x * mix(0.1, 0.45, k) + uTime * (i < 0 ? 0.0008 : mix(0.0012, 0.005, k)), y - foot + clamp(uPan.y, -1.0, 1.0) * 0.05 * k) * scale;
     p.x += seed * 5.0;
     float rise = sea ? 0.75 : 0.6;
     if (p.y > rise + 1.2 || (!sea && p.y < -1.0)) continue;
-    float gap = sea ? -1.0 : 0.18, wide = sea ? 2.5 : 3.9;
+    float gap = sea ? -1.0 : 0.3, wide = sea ? 2.5 : 3.9;
     float d = bank(p, seed, gap, wide);
-    float a = smoothstep(0.0, sea ? 0.045 : 0.07, d);
+    float a = smoothstep(0.0, sea ? 0.03 : 0.045, d);
     if (sea) a = max(a, smoothstep(0.1, -0.3, p.y)); // haze fills in between the feet
     if (a <= 0.0) continue;
     vec2 to = p + vec2(-0.1, 0.17);
     float toward = bank(to, seed, gap, wide);
-    float lit = clamp(0.3 + (d - toward) * 2.1, 0.0, 1.0);
+    float slope = clamp(0.3 + (d - toward) * 2.1, 0.0, 1.0);
+    // Two soft-edged steps with a little of the smooth slope left in: painted, but still vapor.
+    float lit = mix(slope, 0.5 * smoothstep(0.2, 0.4, slope) + 0.5 * smoothstep(0.52, 0.72, slope), 0.65);
     // Depth below the crowns: bright tops, shaded bellies.
     float low = smoothstep(rise + 0.5, -0.35, p.y);
-    vec3 c = mix(uShade, uLit, lit * mix(1.0, 0.5, low));
-    c += uLit * smoothstep(0.16, 0.02, d) * smoothstep(0.35, 0.8, lit) * 0.3; // silver lining
-    c = mix(c, air, i < 0 ? 0.72 : mix(0.4, 0.08, k)); // distance
+    vec3 c = mix(uShade, uLit, mix(0.5, lit, 0.72) * mix(1.0, 0.35, low));
+    float nearSun = mix(0.2, 1.0, smoothstep(0.75, 0.05, vUv.x)) * mix(1.0, 0.6, exp(-dot(vUv - vec2(0.55, 0.5), vUv - vec2(0.55, 0.5)) * 9.0)); // and quiet behind the islands
+    c = mix(c, uEdge, smoothstep(0.26, 0.03, d) * smoothstep(0.55, 0.95, lit) * smoothstep(0.75, 0.35, low) * nearSun); // warm edges toward the sun
+    c = mix(c, air, i < 0 ? 0.68 : mix(0.38, 0.06, k)); // distance
     if (!sea) c = mix(c, air, 0.85 * smoothstep(0.8, 0.9, y)); // the top stays dark behind the name and buttons
     if (sea) c = mix(c, uMist, smoothstep(0.35, -0.4, p.y) * 0.9);
     // Lightning glows inside the cloud nearest the bolt.
@@ -141,6 +177,9 @@ export class Sky {
         uLit: { value: new Color() },
         uGlowCol: { value: new Color() },
         uMist: { value: new Color() },
+        uEdge: { value: new Color() },
+        uIslet: { value: new Color() },
+        uLawn: { value: new Color() },
       },
       blending: NoBlending,
       depthTest: false,
@@ -155,13 +194,16 @@ export class Sky {
     const u = this.material.uniforms;
     const set = (key: string, storm: Color, clear: Color) => (u[key].value as Color).lerpColors(storm, clear, this.clear);
     u.uClear.value = this.clear;
-    set('uTopCol', lin(rp.base), lin(mix(rp.overlay, rp.iris, 0.1)));
-    set('uMidCol', lin(mix(rp.overlay, rp.iris, 0.05)), lin(mix(rp.highlightHigh, rp.rose, 0.26)));
-    set('uLowCol', lin(mix(rp.overlay, rp.iris, 0.12)), lin(mix(rp.muted, rp.rose, 0.35)));
-    set('uShade', lin(mix(rp.surface, rp.overlay, 0.5)), lin(mix(rp.highlightMed, rp.iris, 0.3)));
-    set('uLit', lin(mix(rp.muted, rp.iris, 0.22)), lin(mix(rp.rose, rp.love, 0.12), 0.92));
-    set('uGlowCol', lin(rp.iris, 0.05), lin(mix(rp.rose, rp.gold, 0.55), 0.3));
-    set('uMist', lin(mix(rp.overlay, rp.iris, 0.04)), lin(mix(rp.highlightMed, rp.iris, 0.34)));
+    set('uTopCol', lin(mix(rp.base, rp.overlay, 0.5)), lin(mix(rp.highlightMed, rp.iris, 0.12)));
+    set('uMidCol', lin(mix(rp.overlay, mix(rp.iris, rp.pine, 0.5), 0.22), 0.68), lin(mix(mix(rp.iris, rp.rose, 0.4), rp.muted, 0.35)));
+    set('uLowCol', lin(mix(rp.highlightHigh, mix(rp.iris, rp.pine, 0.5), 0.26), 0.66), lin(mix(rp.rose, rp.iris, 0.35), 0.8));
+    set('uShade', lin(mix(rp.highlightMed, mix(rp.iris, rp.pine, 0.4), 0.14), 0.82), lin(mix(rp.muted, rp.iris, 0.45)));
+    set('uLit', lin(mix(rp.muted, rp.rose, 0.3), 0.84), lin(mix(rp.rose, rp.gold, 0.18), 0.92));
+    set('uEdge', lin(mix(rp.gold, rp.rose, 0.45), 0.62), lin(mix(rp.gold, rp.text, 0.35), 1.05));
+    set('uGlowCol', lin(mix(rp.rose, rp.iris, 0.35), 0.15), lin(mix(rp.gold, rp.rose, 0.35), 0.5));
+    set('uMist', lin(mix(rp.highlightMed, mix(rp.iris, rp.pine, 0.3), 0.24), 0.82), lin(mix(rp.iris, rp.rose, 0.4), 0.8));
+    set('uLawn', lin(mix(palette.grassWet, rp.muted, 0.3), 0.85), lin(mix(palette.grassWet, rp.iris, 0.35)));
+    set('uIslet', lin(mix(rp.overlay, rp.iris, 0.12)), lin(mix(rp.muted, rp.iris, 0.5)));
   }
 
   setClear(on: boolean, snap: boolean) {

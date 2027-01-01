@@ -388,6 +388,7 @@ function updateHint() {
   }
   if (!text) return hint.update(null);
   const p = world.project(player.position);
+  if (p.y > window.innerHeight - navHeight - 24) return hint.update(null); // the character is behind the nav
   hint.update(text, p.x, p.y);
 }
 

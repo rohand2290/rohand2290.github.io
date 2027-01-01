@@ -7,7 +7,7 @@ The Zelda reference images sit in `references/` itself (the four `.jpg` files), 
 | --- | --- |
 | 1. Quire | kept, 6.0 (was 5.2) |
 | 2. Shading and light | kept, 6.2 (was 4.8) |
-| 3. Framing and sky | |
+| 3. Framing and sky | kept, 6.3 (was 4.8) |
 | 4. Land | |
 | 5. Grove and Campus | |
 | 6. Arcade, Lab and Lighthouse | |
@@ -54,3 +54,22 @@ Last critic, new version: shape 5.5, shading 6.5, light 6.5, color 6.5, composit
 - After the last critic, one bug fix nobody has judged: softer shadow edges, which were stair-stepped on phones (8 shadow samples there, was 5).
 - Grayscale: in the storm all five islands stand out, modestly; before, they did not.
 - Before `shots/s2-2-before`, after `shots/s2-2c` (the bug fix shows in `shots/s2-3-before`). JS 263 KB gzipped.
+
+## Round 3: Framing and sky. Kept.
+
+- Islands sit closer together and the first view comes in about a quarter closer on desktop. Choosing an island moves the camera in until it fills the space beside the note.
+- Clouds are fewer and larger, lit in soft steps with gold crests toward a low sun on the left. Storm shafts land on Campus, Grove, Arcade and Lighthouse and mostly stay behind the islands. Small islets hang in the haze.
+- Fixed on the way: the Lighthouse label vanished on desktop; mist from a waterfall out of view hung as a stray smudge; the Read hint could poke out under the nav.
+
+| Blind critic | Old | New | Winner |
+| --- | --- | --- | --- |
+| 1 | 5.0 | 6.5 | new, clearly |
+| 2 | 5.1 | 6.5 | new, clearly |
+| 3 | 4.8 | 6.3 | new, clearly |
+
+Last critic, new version: shape 6, shading 6, light 6.5, color 6, composition 7, wonder 6.5. No score reached 8; the three tries are used.
+
+- Flaws left: (1) storm sky, clouds and rock undersides are close in value. (2) Clouds are large and soft, with a flat-bottomed one at the top center. (3) Islets and shafts are still not fully convincing. Also: gulls and the lighthouse beam nearly vanish in the clear evening; on phones the Arcade label covers its bridge (round 9).
+- After the last critic, one change nobody has judged: a darker, cooler storm haze and more solid islets, for flaws 1 and 3.
+- Grayscale: all five islands can be found in the storm, but less cleanly than against the old dark sky. Clear evening is the stronger of the two.
+- Before `shots/s2-3-before`, after `shots/s2-3c` (the last change shows in `shots/s2-4-before`). JS 264 KB gzipped.

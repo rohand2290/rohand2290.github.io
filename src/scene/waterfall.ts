@@ -103,6 +103,8 @@ void main() {
   vec4 v = viewMatrix * vec4(c, 1.0);
   v.xy += position.xy * aSize * (0.6 + life * 0.9);
   gl_Position = projectionMatrix * v;
+  // The foot of a fall that is itself out of view would hang there as a stray smudge.
+  vA *= smoothstep(0.98, 0.5, (projectionMatrix * viewMatrix * vec4(aSeed.xyz, 1.0)).y);
 }`;
 
 const MIST_FRAG = /* glsl */ `

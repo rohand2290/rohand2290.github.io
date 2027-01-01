@@ -39,6 +39,8 @@ export const MAX_ISLANDS = 6;
 export const MAX_PUDDLES = 12;
 /** Straight pieces of stream across the whole world. */
 export const MAX_STREAMS = 32;
+/** Shafts of sun breaking through the clouds. */
+export const SHAFTS = 4;
 /** Lamps per island. */
 export const LAMPS = 6;
 
@@ -67,6 +69,10 @@ export const world = {
   uSky: { value: new Color() },
   uGround: { value: new Color() },
   uRim: { value: new Color() },
+  /** Shafts of sun: a point each passes through, and its radius. They run along uKeyDir. */
+  uShaftAt: { value: vec4s(SHAFTS) },
+  /** How strongly the shafts stand out from the light around them, 0 to 1. */
+  uShafts: { value: 1 },
   uShadow: { value: null as Texture | null },
   uShadowMat: { value: new Matrix4() },
   /** r: surface height, g: tight contact shade, b: wide contact shade, a: distance inside water. */
@@ -91,6 +97,15 @@ export const world = {
   uStreamInfo: { value: Array.from({ length: MAX_STREAMS }, () => new Vector2()) },
 };
 
+/** Aims the shafts of sun: a broad one on each of the islands a visitor should see first. */
+export function placeShafts(islands: { id: string; position: [number, number, number]; footprint: number }[]) {
+  const aims: [string, number, number, number][] = [['campus', 1, 1, 0.42], ['grove', -2, 0, 0.36], ['arcade', -0.5, 0.5, 0.36], ['lighthouse', -0.5, 0, 0.42]];
+  aims.forEach(([id, dx, dz, r], k) => {
+    const i = islands.find((s) => s.id === id);
+    if (i) world.uShaftAt.value[k].set(i.position[0] + dx, i.position[1], i.position[2] + dz, i.footprint * r);
+  });
+}
+
 /** Sets the key, fill and haze colors for the weather. */
 export function setMood(clear: boolean) {
   const set = (u: { value: Color }, hex: string, k: number) => u.value.copy(lin(hex, k));
@@ -99,13 +114,13 @@ export function setMood(clear: boolean) {
     set(world.uSky, mix(rp.iris, rp.foam, 0.2), 0.8);
     set(world.uGround, mix(rp.iris, rp.love, 0.15), 0.42);
     set(world.uRim, mix(rp.gold, rp.rose, 0.3), 0.9);
-    set(world.uHaze, mix(rp.overlay, rp.iris, 0.2), 1);
+    set(world.uHaze, mix(rp.muted, mix(rp.iris, rp.rose, 0.4), 0.5), 1);
   } else {
     set(world.uKey, mix(rp.gold, rp.text, 0.28), 1.75);
     set(world.uSky, mix(rp.iris, rp.foam, 0.22), 0.74);
     set(world.uGround, mix(rp.iris, rp.pine, 0.2), 0.46);
     set(world.uRim, mix(rp.gold, rp.rose, 0.3), 0.7);
-    set(world.uHaze, mix(rp.overlay, rp.iris, 0.08), 1);
+    set(world.uHaze, mix(rp.overlay, rp.iris, 0.24), 1);
   }
 }
 
@@ -259,6 +274,8 @@ uniform vec3 uKey;
 uniform vec3 uSky;
 uniform vec3 uGround;
 uniform vec3 uRim;
+uniform vec4 uShaftAt[${SHAFTS}];
+uniform float uShafts;
 uniform highp sampler2DShadow uShadow;
 uniform mat4 uShadowMat;
 uniform sampler2D uGroundMap;
@@ -312,7 +329,14 @@ float opening(vec3 p, int isl) {
   vec4 i = uIslands[isl];
   float r = length(p.xz - i.xy) / max(i.z, 0.1);
   float drift = vnoise(p.xz * 0.11 + vec2(uTime * 0.035, uTime * 0.02));
-  return mix(1.08, 0.86, smoothstep(0.5, 1.05, r)) * mix(0.72, 1.1, smoothstep(0.34, 0.5, drift));
+  float beam = 0.0;
+  for (int k = 0; k < ${SHAFTS}; k++) {
+    vec3 d = p - uShaftAt[k].xyz;
+    d -= uKeyDir * dot(d, uKeyDir);
+    beam = max(beam, smoothstep(uShaftAt[k].w, uShaftAt[k].w * 0.72, length(d)));
+  }
+  float open = mix(1.08, 0.86, smoothstep(0.5, 1.05, r)) * mix(0.72, 1.1, smoothstep(0.34, 0.5, drift));
+  return mix(open, mix(0.62, 1.32, beam), uShafts * 0.85);
 }
 
 /** A light's strength in three tones: none, half, full. */
