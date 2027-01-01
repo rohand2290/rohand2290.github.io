@@ -63,7 +63,7 @@
       "phoneLabel": [1.4, -2.9, 7.6],
       "props": [
         { "type": "path", "at": [0, 0], "points": [[2.5, -1.5], [-1.6, -2.3], [-3.6, -2.5]] },
-        { "type": "shrubs", "at": [-0.9, -4.6], "bloom": "gold" },
+        { "type": "shrubs", "at": [-2, -5.2], "bloom": "gold" },
         { "type": "bench", "at": [4.2, -0.6], "turn": -0.5 },
         {
           "type": "lab-building",
@@ -72,7 +72,7 @@
         },
         {
           "type": "helix",
-          "at": [2, -3],
+          "at": [2.4, -3],
           "item": "drexel"
         },
         {
@@ -200,43 +200,35 @@
       "footprint": 12,
       "label": [4.2, -2.9, 6.6],
       "props": [
-        { "type": "bench", "at": [4.6, -1.4], "turn": -0.4 },
+        { "type": "bench", "at": [5.2, 0], "turn": -0.4 },
         {
           "type": "arcade-cabinet",
-          "at": [-0.9, 1],
+          "at": [-0.7, -1.9],
           "screen": "crt",
-          "h": 3.4,
+          "h": 5.8,
           "item": "chip8"
         },
         {
           "type": "arcade-cabinet",
-          "at": [2.5, 1.4],
+          "at": [4.1, -2],
           "screen": "warm",
           "h": 2.4,
           "item": "low-level"
         },
         {
           "type": "signpost",
-          "at": [2.4, 4.6]
+          "at": [1.5, 5]
         },
         {
           "type": "plaza",
-          "at": [0.2, 1.7],
-          "w": 9,
-          "d": 6
+          "at": [-0.2, 1.2],
+          "w": 8,
+          "d": 4
         },
         {
           "type": "reading-desk",
           "item": "quire",
           "at": [-4.7, 1.2]
-        },
-        {
-          "type": "marquee",
-          "at": [-0.4, -2.2]
-        },
-        {
-          "type": "vending",
-          "at": [3.7, -3.8]
         },
         {
           "type": "puddle",

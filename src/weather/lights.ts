@@ -208,8 +208,8 @@ export class LightRig {
   }
 
   addBeam(lamp: Vector3) {
-    const h = 13;
-    const geo = new ConeGeometry(2.3, h, 28, 1, true);
+    const h = 18;
+    const geo = new ConeGeometry(3, h, 96, 1, true);
     geo.translate(0, -h / 2, 0);
     geo.rotateZ(Math.PI / 2); // apex at the lamp, opening along +X
     const mesh = new Mesh(
@@ -229,7 +229,7 @@ void main() {
         fragmentShader: `uniform vec3 uColor; varying float vT; varying float vFace;
 void main() {
   float fade = pow(max(1.0 - vT, 0.0), 1.6) * smoothstep(0.0, 0.05, vT);
-  gl_FragColor = vec4(uColor, fade * pow(max(vFace, 0.0), 1.4) * 0.34);
+  gl_FragColor = vec4(uColor, fade * pow(max(vFace, 0.0), 2.8) * 0.4);
 }`,
         uniforms: { uIslands: world.uIslands, uColor: { value: lin(rosePine.gold) } },
         transparent: true,

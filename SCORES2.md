@@ -10,7 +10,7 @@ The Zelda reference images sit in `references/` itself (the four `.jpg` files), 
 | 3. Framing and sky | kept, 6.3 (was 4.8) |
 | 4. Land | kept, 6.7 (was 5.3) |
 | 5. Grove and Campus | kept, 6.8 (was 5.0) |
-| 6. Arcade, Lab and Lighthouse | |
+| 6. Arcade, Lab and Lighthouse | kept, 6.7 (was 5.4) |
 | 7. Water | |
 | 8. Life | |
 | 9. Interface | |
@@ -114,3 +114,23 @@ Last critic, new version: shape 7, shading 6.5, light 6.5, color 6.5, compositio
 - After the last critic, unjudged: curved, tapering threads, uneven drops of light, and inner blossom closer in color to the petals.
 - Grayscale: all five islands read in both weathers, the Lab weakest in the storm.
 - Before `shots/s2-5-before`, after `shots/s2-5c` (the last changes show in `shots/s2-6-before`). JS 269 KB gzipped.
+
+## Round 6: Arcade, Lab and Lighthouse. Kept.
+
+- Lab: a tall double helix (the Drexel note) of two thick strands, gold and blue, on a dark base with a gold ring and a few sparks. Its coil is loose enough that the bends stay round from the camera's angle.
+- Arcade: the Chip-8 cabinet is now a giant under a round neon sign with the pixel invader, with a small game on its screen. Removed: the neon gate and the vending machine.
+- Lighthouse: a third taller and a fifth wider, with a red door, a longer, softer beam, and gulls circling clear of the roof.
+- Fixed on the way: the larger helix cut off one Lab bridge in the phone layout (the trail test caught it), grass through the dock, rocks that seemed to sit on the cottage roof.
+
+| Blind critic | Old | New | Winner |
+| --- | --- | --- | --- |
+| 1 | 5.8 | 6.7 | new, clearly |
+| 2 | 5.5 | 6.8 | new, clearly |
+| 3 | 5.4 | 6.7 | new, clearly |
+
+Last critic, new version: shape 7, shading 6, light 6.5, color 6.5, composition 7, wonder 7. No score reached 8; the three tries are used.
+
+- Flaws left: (1) the helix looks like smooth plastic tubing. (2) The big cabinet is a plain box with a sign on top. (3) The factory competes with the helix. Large surfaces have little painterly variation.
+- After the last critic, unjudged: deeper blue strand, darker rungs and cabinet steps, a smaller floor, a violet VetsEZ terminal.
+- Grayscale: all five islands read in both weathers; the Lab's and Arcade's back edges are weakest in the storm.
+- Before `shots/s2-6-before`, after `shots/s2-6c` (the last changes show in `shots/s2-7-before`). JS 269 KB gzipped.

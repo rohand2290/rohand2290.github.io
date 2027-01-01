@@ -74,6 +74,8 @@ export function buildIsland(
       return edge.lerp(mid, up);
     };
     const p = foot(at, 0.5);
+    // None right behind the cottage, where they would seem to sit on its roof.
+    if (spec.props.some((q) => q.type === 'cottage' && Math.hypot(p.x - top.x - q.at[0] + 1, p.z - top.z - q.at[1] + 1) < 3)) continue;
     boulder(solid, p.x, p.y - size * 0.2, p.z, size, turn, propColors.stone, 1.05);
     for (const [side, k] of [[1, 0.55], [n - 1, 0.36]] as const) {
       const q = p.clone().lerp(foot((at + side) % n, 0.35), 0.7 + rand() * 0.2);

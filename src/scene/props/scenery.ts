@@ -44,7 +44,7 @@ export function pine(ctx: PropContext, p: Vector3, spec: PropSpec) {
 }
 
 /** A tapering branch along a run of points, `w0` across at the start and `w1` at the end. */
-function limb(batch: VoxelBatch, along: Vector3[], w0: number, w1: number, color: string) {
+export function limb(batch: VoxelBatch, along: Vector3[], w0: number, w1: number, color: string) {
   const up = new Vector3(0, 1, 0);
   const pts = along.length > 2 ? new CatmullRomCurve3(along).getPoints((along.length - 1) * 3) : along;
   for (let i = 0; i < pts.length - 1; i++) {
@@ -181,61 +181,11 @@ export function crates(ctx: PropContext, p: Vector3) {
 
 // ---------- Arcade ----------
 
-const INVADER = ['..#.....#..', '...#...#...', '..#######..', '.##.###.##.', '###########', '#.#######.#', '#.#.....#.#', '...##.##...'];
-
-/**
- * The Arcade's marquee: a stepped neon sign on two pillars behind the cabinets, with a pixel
- * invader glowing in the middle. It is the island's outline against the sky.
- */
-export function marquee(ctx: PropContext, p: Vector3) {
-  const { solid, emissive, lights } = ctx;
-  const { marqueeBody: body, marqueeFace: face } = propColors;
-  for (const s of [-1, 1]) {
-    const x = p.x + s * 2.6;
-    solid.standing(x, p.y, p.z, 0.72, 0.3, 0.72, rp.highlightHigh);
-    solid.standing(x, p.y + 0.3, p.z, 0.5, 3, 0.5, body);
-    // A neon tube up the front of each pillar.
-    emissive.standing(x, p.y + 0.55, p.z + 0.28, 0.08, 2.5, 0.05, rp.foam);
-    solid.standing(x, p.y + 3.3, p.z, 0.66, 0.14, 0.66, rp.highlightHigh);
-  }
-  // The board steps in toward the top.
-  const y = p.y + 2.75;
-  solid.standing(p.x, y, p.z + 0.05, 5.4, 1.5, 0.5, body);
-  solid.standing(p.x, y + 1.5, p.z + 0.05, 3.6, 0.4, 0.5, body);
-  solid.standing(p.x, y + 1.9, p.z + 0.05, 2.0, 0.32, 0.5, body);
-  solid.standing(p.x, y + 0.14, p.z + 0.31, 5.05, 1.2, 0.04, face);
-  solid.standing(p.x, y + 1.34, p.z + 0.31, 3.3, 0.44, 0.04, face);
-  // Neon outline: rose along the steps, foam underneath.
-  const tube = (x0: number, x1: number, ty: number, c: string) => emissive.box(p.x + (x0 + x1) / 2, y + ty, p.z + 0.34, Math.abs(x1 - x0), 0.07, 0.06, c);
-  tube(-2.7, 2.7, 0.04, rp.foam);
-  for (const s of [-1, 1]) {
-    tube(s * 1.8, s * 2.7, 1.5, rp.love);
-    tube(s * 1.0, s * 1.8, 1.9, rp.love);
-    for (const [x, y0, h] of [[2.7, 0.04, 1.46], [1.8, 1.5, 0.4], [1.0, 1.9, 0.32]] as const) {
-      emissive.standing(p.x + s * x, y + y0, p.z + 0.34, 0.07, h, 0.06, rp.love);
-    }
-  }
-  tube(-1.0, 1.0, 2.22, rp.love);
-  // The invader, and a row of dots marching either side.
-  const px = 0.135;
-  INVADER.forEach((row, j) => [...row].forEach((c, i) => {
-    if (c === '#') emissive.box(p.x + (i - 5) * px, y + 1.42 - j * px, p.z + 0.35, px * 0.92, px * 0.92, 0.05, rp.gold);
-  }));
-  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) {
-    const i = emissive.box(p.x + s * (1.05 + k * 0.38), y + 0.75, p.z + 0.35, 0.13, 0.13, 0.05, rp.rose);
-    lights.addTwinkle(i, rp.rose, k * 3.1 + s);
-  }
-  lights.addLamp(ctx.islandId, at(p, 0, 2.6, 1.5), 5.2, rp.love, 1.5);
-  lights.addHalo(ctx.islandId, at(p, 0, 3.6, 0.6), 7, rp.love, 0.07);
-}
-
-/** A checkered plaza, flush with the grass. `w` × `d` tiles, a few of them missing at the edges. */
+/** A checkered plaza, flush with the grass. `w` × `d` tiles. */
 export function plaza(ctx: PropContext, p: Vector3, spec: PropSpec) {
   const w = Number(spec.w ?? 7), d = Number(spec.d ?? 5), s = 0.8;
   const r = rand(p, 5);
   for (let i = 0; i < w; i++) for (let j = 0; j < d; j++) {
-    const corner = (i === 0 || i === w - 1) && (j === 0 || j === d - 1);
-    if (corner || ((i === 0 || i === w - 1 || j === 0 || j === d - 1) && r() < 0.22)) continue;
     ctx.solid.standing(p.x + (i - (w - 1) / 2) * s, p.y - 0.03, p.z + (j - (d - 1) / 2) * s, s * 0.96, 0.065 + r() * 0.015, s * 0.96, (i + j) % 2 ? propColors.tileDark : propColors.tileLight);
   }
 }
@@ -315,13 +265,11 @@ export function cottage(ctx: PropContext, p: Vector3) {
 export function lookout(ctx: PropContext, p: Vector3) {
   const { solid, emissive, lights } = ctx;
   const w = 1.9, len = 3.0, n = 9;
-  for (let k = 0; k < n; k++) solid.box(p.x, p.y + 0.06, p.z + ((k + 0.5) / n) * len, w, 0.09, len / n - 0.05, k % 3 ? wood : mix(wood, woodDark, 0.25));
+  for (let k = 0; k < n; k++) solid.box(p.x, p.y + 0.15, p.z + ((k + 0.5) / n) * len, w, 0.09, len / n - 0.05, k % 3 ? wood : mix(wood, woodDark, 0.25));
   for (const s of [-1, 1]) {
     const x = p.x + (s * w) / 2;
-    for (const z of [0.7, 1.8, len - 0.08]) solid.standing(x, p.y - 0.1, p.z + z, 0.11, 0.92, 0.11, woodDark);
+    for (const z of [0.7, 1.8, len - 0.08]) solid.standing(x, p.y - (z > 2 ? 0.3 : 0.1), p.z + z, 0.11, z > 2 ? 1.12 : 0.92, 0.11, woodDark);
     solid.box(x, p.y + 0.78, p.z + 1.75, 0.08, 0.07, len - 1.0, wood);
-    // Struts down to the cliff.
-    solid.beam(at(p, (s * w) / 2, 0, len - 0.3), at(p, (s * w) / 2 - s * 0.2, -1.7, 1.2), 0.12, woodDark);
   }
   solid.box(p.x, p.y + 0.78, p.z + len - 0.08, w, 0.07, 0.08, wood);
   // Lantern on the far corner.

@@ -9,7 +9,7 @@ import { coverForm, deskForm } from './props/readingDesk';
  * instance color, so most are placed with white or a pale tint.
  */
 
-export type Form = 'prism' | 'pyramid' | 'conic' | 'log' | 'trunk' | 'spray' | 'puff' | 'cabinet' | 'cap' | 'bell' | 'parasol' | 'bonnet' | 'dome' | 'stem' | 'pad' | 'drum' | 'ring' | 'tower' | 'spire' | 'desk' | 'cover' | 'rock0' | 'rock1' | 'rock2';
+export type Form = 'prism' | 'pyramid' | 'conic' | 'log' | 'strand' | 'trunk' | 'spray' | 'puff' | 'cabinet' | 'cap' | 'bell' | 'parasol' | 'bonnet' | 'dome' | 'stem' | 'pad' | 'drum' | 'ring' | 'tower' | 'spire' | 'desk' | 'cover' | 'rock0' | 'rock1' | 'rock2';
 
 type Profile = [number, number][];
 
@@ -69,8 +69,8 @@ function stemForm(): BufferGeometry {
 }
 
 /** The lighthouse shaft's width at a fraction of its height: it narrows to a waist, then flares. */
-export const towerWidth = (t: number) => (t < 0.78 ? 1.56 - 0.5 * Math.sin((t / 0.78) * Math.PI * 0.5) : 1.06 + 0.42 * ((t - 0.78) / 0.22) ** 2);
-export const TOWER = { height: 4.2, bands: 7 };
+export const towerWidth = (t: number) => 1.2 * (t < 0.78 ? 1.56 - 0.5 * Math.sin((t / 0.78) * Math.PI * 0.5) : 1.06 + 0.42 * ((t - 0.78) / 0.22) ** 2);
+export const TOWER = { height: 5.6, bands: 7 };
 
 /** The banded shaft at full size, standing on y = 0. */
 function towerForm(): BufferGeometry {
@@ -193,6 +193,22 @@ function puffForm(): BufferGeometry {
   return g;
 }
 
+/** The Lab's double helix: how far its strands stand from the middle, how tall it is, and how often they wind round. Wound any tighter, its bends fold to points from where the camera stands. */
+export const HELIX = { radius: 1.0, height: 6.9, turns: 1.12, start: 0.6 };
+export const helixPoint = (t: number, side: number) => {
+  const a = HELIX.start + t * HELIX.turns * Math.PI * 2 + side * Math.PI;
+  return new Vector3(Math.cos(a) * HELIX.radius, t * HELIX.height, Math.sin(a) * HELIX.radius);
+};
+
+/** One strand of it at full size: a smooth round ribbon with soft ends. */
+function strandForm(): BufferGeometry {
+  const pts = Array.from({ length: 41 }, (_, i) => helixPoint(i / 40, 0));
+  const tube = new TubeGeometry(new CatmullRomCurve3(pts), 90, 0.17, 12, false);
+  const s = new Sculpt().add(tube, '#ffffff');
+  for (const p of [pts[0], pts[40]]) s.add(ball(0, 14), '#ffffff', { at: [p.x, p.y, p.z], size: [0.5, 0.5, 0.5] });
+  return s.geometry();
+}
+
 /** A blossom tree's trunk, which leans back and sweeps over: the points it runs through, from the roots to the fork. */
 const TRUNK = [[0, -0.15, 0], [0.16, 0.45, -0.06], [0.36, 0.95, -0.15], [0.38, 1.45, -0.18], [0.2, 1.95, -0.15]].map(([x, y, z]) => new Vector3(x, y, z));
 
@@ -258,6 +274,7 @@ export function makeForm(form: Form): BufferGeometry {
     case 'conic': return new Sculpt().add(lathe([[0, -0.5], [0.47, -0.5], [0.5, -0.47], [0.36, -0.2], [0.17, 0.2], [0, 0.5]], 32), '#ffffff').geometry();
     // A length of branch with round ends, so that a run of them reads as one.
     case 'log': return new Sculpt().add(lathe([[0, -0.6], [0.3, -0.57], [0.47, -0.5], [0.5, -0.4], [0.5, 0.4], [0.47, 0.5], [0.3, 0.57], [0, 0.6]], 14), '#ffffff').geometry();
+    case 'strand': return strandForm();
     case 'trunk': return trunkForm();
     case 'spray': return sprayForm();
     case 'puff': return puffForm();

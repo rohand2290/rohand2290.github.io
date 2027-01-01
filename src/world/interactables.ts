@@ -1,5 +1,5 @@
 import type { IslandSpec, PropSpec } from '../content/types';
-import { GRAPH_NODES, groveShroom, type Cell, type NavGrid, type Point3 } from './navGrid';
+import { cabinetSize, GRAPH_NODES, groveShroom, type Cell, type NavGrid, type Point3 } from './navGrid';
 
 /**
  * Things the character can walk up to and read: each island's signpost (opens the island's
@@ -35,10 +35,11 @@ function shape(p: PropSpec): { hw: number; hd: number; h: number; ahead?: boolea
     case 'lab-building':
       return { hw: 1.8, hd: 1.9, h: 2.6 };
     case 'helix':
-      return { hw: 0.7, hd: 0.7, h: 5 };
+      return { hw: 1.25, hd: 1.25, h: 7.2 };
     case 'arcade-cabinet': {
       const h = Number(p.h ?? 3);
-      return h > 3 ? { hw: 0.75, hd: 0.7, h, ahead: true } : { hw: 0.625, hd: 0.575, h, ahead: true };
+      const { w, d } = cabinetSize(h);
+      return { hw: w / 2, hd: d / 2, h: h > 5 ? h + 2.7 : h, ahead: true }; // the great one wears a round sign
     }
     case 'terminal':
       return { hw: 0.45, hd: 0.4, h: 1.6 };

@@ -80,8 +80,8 @@ export class Gulls {
       this.gulls.push({
         root,
         wings,
-        radius: 2.6 + i * 0.9,
-        height: 3.6 + i * 0.75, // high enough that even the near side of the loop clears the lamp
+        radius: 3.4 + i * 0.9,
+        height: 4.9 + i * 0.75, // high enough that even the near side of the loop clears the lamp
         speed: (0.42 - i * 0.06) * (i === 1 ? -1 : 1), // one flies the other way round
         phase: (i * Math.PI * 2) / count,
         flapPhase: i * 2.3,

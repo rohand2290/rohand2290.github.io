@@ -21,6 +21,11 @@ export interface Point3 {
 /** Half the character's footprint. A cell is blocked if a box this size around its center hits a prop. */
 const BODY_HALF = 0.4;
 
+/** How wide and deep an arcade cabinet of height `h` is. Over 5 it is the Arcade's great one. */
+export function cabinetSize(h: number) {
+  return h > 5 ? { w: h * 0.45, d: h * 0.41 } : h > 3 ? { w: 1.5, d: 1.4 } : { w: 1.25, d: 1.15 };
+}
+
 /** Ground footprint (width along x, depth along z) of each prop type that the character can't walk through. */
 export function propFootprint(p: PropSpec): [number, number] | null {
   switch (p.type) {
@@ -35,12 +40,12 @@ export function propFootprint(p: PropSpec): [number, number] | null {
     case 'mushroom':
       return [0.3, 0.3];
     case 'helix':
-      return [0.9, 0.9];
+      return [2.5, 2.5];
     case 'lighthouse':
-      return [3, 3];
+      return [3.3, 3.3];
     case 'arcade-cabinet': {
-      const h = Number(p.h ?? 3);
-      return h > 3 ? [1.5, 1.4] : [1.25, 1.15];
+      const { w, d } = cabinetSize(Number(p.h ?? 3));
+      return [w, d];
     }
     case 'signpost':
       return [0.9, 0.3];
@@ -50,8 +55,6 @@ export function propFootprint(p: PropSpec): [number, number] | null {
       return [0.2, 0.2];
     case 'crates':
       return [1.1, 0.7];
-    case 'marquee':
-      return [5.8, 0.7];
     case 'vending':
       return [1.05, 0.8];
     case 'reading-desk':

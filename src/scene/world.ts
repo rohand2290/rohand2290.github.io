@@ -170,7 +170,7 @@ export class World {
     const lit = emissive.build(() => emissiveMaterial(), true);
     this.lights.finalize(lit.cubes);
     // Mushroom caps: shaded like anything else, and faintly lit from within.
-    const glows = glow.build((shape) => litMaterial({ box: shape === 'cube', vertexColors: isForm(shape), glow: shape === 'dome' ? 0.2 : 0.12, round: CAPS.has(shape) ? 0.35 : 0 }));
+    const glows = glow.build((shape) => litMaterial({ box: shape === 'cube', vertexColors: isForm(shape), glow: shape === 'strand' ? 0.32 : shape === 'dome' ? 0.2 : 0.12, round: CAPS.has(shape) ? 0.35 : 0 }));
     const land = terrain.build();
     const crowns = leaves.build((shape) => litMaterial({ sway: 'leaves', vertexColors: isForm(shape), round: shape === 'puff' ? 0.6 : 0 }));
     this.scene.add(land, solids.group, lit.group, glows.group, crowns.group);
@@ -191,7 +191,7 @@ export class World {
       for (const prop of spec.props) {
         const px = x + prop.at[0], pz = z + prop.at[1];
         if (prop.type === 'lighthouse') {
-          const gulls = new Gulls(new Vector3(px, y + 5.9, pz));
+          const gulls = new Gulls(new Vector3(px, y + 7.8, pz));
           this.scene.add(gulls.group);
           this.addUpdater((t) => gulls.update(t, this.reduced));
         } else if (prop.type === 'puddle') {
