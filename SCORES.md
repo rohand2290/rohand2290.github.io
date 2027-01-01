@@ -214,3 +214,30 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 - `scripts/banner.mjs` was rerun, so the resume and note pictures match the final site.
 - JS 252.5 KB gzipped. Before set `shots/r15`, judged set `shots/r16`, final set `shots/loop-final`. Before-and-after sheets are in `shots/compare/`. All are git-ignored.
 - 16 rounds used, so the loop stops here. The whole-site check and final comparison follow.
+
+### Whole-site check after round 16: one artist? Close (7 of 10, was 7.5).
+
+- Judged on `shots/loop-final`. Unified: palette, camera, lighting, repeated props and buttons. Not unified: crisp facets, smooth toy forms and soft clouds follow no common rule for edges or detail.
+- Doesn't fit, worst first: soft clouds beside hard-edged islands [2]; faceted and smooth props together [5]; player more finished than the world [6]; puddles like decals [4]; murky storm ground with brown stains [3]; uneven detail between buildings [5]; back rims like teal glass [3]; glossy mushroom caps [1]; hard shading seam on the blossom in `hero-phone` [3]; gulls glow without a light [6]; falls end in blue smudges [4]; thin lightning behind the tagline [2]; pixel type, and the header covering the Lab [7].
+- Critics have disagreed on clouds: this one and round 12's want crisp, flat-toned forms; round 14's blind critic rejected exactly that (5.7 to 6.8). A human should choose.
+- Nothing reopened, because no rounds are left.
+
+### Final comparison with the baseline (blind): final 7.5, loop-0 4.8, "clearly".
+
+| Area | loop-0 | Final |
+| --- | --- | --- |
+| 1 Mushrooms, lighthouse, rocks | 5.0 | 7.8 |
+| 2 Clouds and sky | 4.0 | 7.4 |
+| 3 Light, shadow, color separation | 5.4 | 7.3 |
+| 4 Water, waterfalls, puddles, rain | 4.6 | 7.0 |
+| 5 Island composition, props, focal points | 5.3 | 7.4 |
+| 6 Player and creatures | 3.8 | 7.3 |
+| 7 Interface and phones | 5.3 | 7.9 |
+
+- The baseline won no area. Details it does better: a quieter backdrop behind the islands, text labels on the phone toggles, the whole note on one phone screen, one consistent faceted style.
+- Worst flaws left: (1) the cloud sea is heavy and even, with little directional light. (2) Ground is flat, and lamp light on teal turns to brown stains. (3) Puddles look like decals. (4) Smooth and faceted forms mixed, most of all mushrooms beside pines. (5) Falls fade into a faint blue smudge.
+
+## Stopped after 16 rounds
+
+No area reached 8 twice in a row, so none is done. Areas 2 and 4 are parked. Areas 1, 3, 5, 6 and 7 are still open. Never pushed.
+
