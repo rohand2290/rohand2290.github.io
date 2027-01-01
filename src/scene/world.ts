@@ -17,15 +17,21 @@ import { LightRig } from '../weather/lights';
 import { Rain, type RainMode } from '../weather/rain';
 import { IsoCamera, ISO_RIGHT, ISO_UP, screenPlaneBounds, type ScreenRect } from './camera';
 import { BridgeDip, buildBridges, type BridgeRecord } from './bridges';
-import { growFoliage } from './foliage';
+import { findDips, growFoliage } from './foliage';
+import { findTrails, MAX_TRAILS, toLines, TRAIL_HALF, trailPieces, type Trail } from '../world/trails';
+import { Petals } from './petals';
+import { Puffs } from './puffs';
+import { buildMotes } from './motes';
+import { BLOSSOM_CROWN, layStones } from './props/scenery';
 import { Gulls } from './gulls';
 import { PuddleFish } from './fish';
 import { StepCat } from './cat';
 import { ROYCE_CAT_SEAT } from './props';
+import { BookPages } from './props/readingDesk';
 import { buildIsland, type IslandRecord } from './islands';
 import { TerrainBatch } from './terrain';
-import { bakeLighting, emissiveMaterial, islandBobAt, litMaterial, MAX_ISLANDS, setLightingTier, setMood, world as shared } from './lighting';
-import { isForm, VoxelBatch } from './voxels';
+import { bakeLighting, emissiveMaterial, islandBobAt, litMaterial, MAX_DIPS, MAX_ISLANDS, placeShafts, setLightingTier, setMood, world as shared } from './lighting';
+import { isForm, VoxelBatch, type Shape } from './voxels';
 import { Waterfalls } from './waterfall';
 import { PostFx } from './postfx';
 import { Sky } from './sky';
@@ -70,6 +76,9 @@ void main() { float k = 1.0 - abs(vA); gl_FragColor = vec4(uFlashColor * (k * k 
   return mesh;
 }
 
+/** Mushroom caps, which shade as one dome and glow from within. */
+const CAPS = new Set<Shape>(['cap', 'bell', 'parasol', 'bonnet', 'dome']);
+
 export class World {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
@@ -107,6 +116,11 @@ export class World {
   private readonly floats: { amp: number; period: number; phase: number }[] = [];
   private readonly waterfalls: Waterfalls;
   private hasFollowed = false;
+  private readonly camVel = { x: 0, y: 0 };
+  /** Dust, grass and drops from the character's feet. */
+  readonly puffs = new Puffs();
+  private readonly dips: [number, number, number][];
+  private readonly worn: Trail[];
   private readonly bolt = makeBolt();
 
   constructor(opts: WorldOptions) {
@@ -126,6 +140,7 @@ export class World {
     this.renderer.setClearColor(0x000000, 1);
     setLightingTier(opts.isPhone);
     setMood(false);
+    placeShafts(opts.spec.islands);
     opts.spec.islands.slice(0, MAX_ISLANDS).forEach((spec, i) => {
       const [x, y, z] = spec.position;
       shared.uIslands.value[i].set(x, z, spec.footprint / 2 + 1, 0);
@@ -152,20 +167,29 @@ export class World {
 
     // Waterfalls add their spring stones to the solid batch, so they go in before it's built.
     this.waterfalls = new Waterfalls(opts.spec.islands, this.islands, this.lights, solid);
-    const grass = growFoliage(opts.spec, this.islands, solid, opts.isPhone);
+    const trails = findTrails(opts.spec);
+    this.worn = [...trails.values()].flat();
+    trailPieces(trails).slice(0, MAX_TRAILS).forEach((piece, i) => shared.uTrails.value[i].set(...piece));
+    const dips = findDips(opts.spec, trails);
+    this.dips = dips;
+    dips.slice(0, MAX_DIPS).forEach((d, i) => shared.uDips.value[i].set(...d, 0));
+    for (const spec of opts.spec.islands) layStones(spec, trails.get(spec.id) ?? [], solid);
+    const grass = growFoliage(opts.spec, this.islands, trails, dips, solid, opts.isPhone);
 
     const solids = solid.build((shape) => litMaterial({ box: shape === 'cube', vertexColors: isForm(shape) }));
     this.bridgeDip = new BridgeDip(this.bridges, solids.cubes);
     const lit = emissive.build(() => emissiveMaterial(), true);
     this.lights.finalize(lit.cubes);
     // Mushroom caps: shaded like anything else, and faintly lit from within.
-    const glows = glow.build((shape) => litMaterial({ box: shape === 'cube', vertexColors: isForm(shape), glow: 0.12 }));
+    const glows = glow.build((shape) => litMaterial({ box: shape === 'cube', vertexColors: isForm(shape), glow: shape === 'strand' ? 0.32 : shape === 'dome' ? 0.2 : 0.12, round: CAPS.has(shape) ? 0.35 : 0 }));
     const land = terrain.build();
-    const crowns = leaves.build((shape) => litMaterial({ sway: 'leaves', vertexColors: isForm(shape) }));
+    const crowns = leaves.build((shape) => litMaterial({ sway: 'leaves', vertexColors: isForm(shape), round: shape === 'puff' ? 0.6 : 0 }));
     this.scene.add(land, solids.group, lit.group, glows.group, crowns.group);
     // Everything in the scene so far stands still on its island, so its shadows are drawn once.
-    bakeLighting(this.renderer, this.scene, land, opts.isPhone);
-    this.scene.add(this.lights.group, this.waterfalls.group, grass);
+    bakeLighting(this.renderer, this.scene, land, crowns.group.children.filter((m) => m.name === 'spray' || m.name === 'puff'), opts.isPhone);
+    const motes = this.lights.motes.filter((_, i) => !opts.isPhone || i % 5 < 3);
+    this.scene.add(this.lights.group, this.waterfalls.group, grass, this.puffs.mesh, buildMotes(motes));
+    this.addUpdater((_, dt) => this.puffs.update(dt));
 
     this.sky = new Sky(opts.isPhone);
     this.scene.add(this.backdrop(), this.bolt);
@@ -173,20 +197,29 @@ export class World {
     this.fx.enabled = new URLSearchParams(location.search).get('fx') !== 'off';
 
     // Ambient creatures: gulls circling each lighthouse lamp (about 5.9 above the island top),
-    // a fish leaping in every puddle, and a cat on the Royce Hall steps.
+    // a fish leaping in every puddle, and a cat on the Royce Hall steps. Loose pages leave the book.
     let fishSeed = 0;
     for (const spec of opts.spec.islands) {
       const [x, y, z] = spec.position;
       for (const prop of spec.props) {
         const px = x + prop.at[0], pz = z + prop.at[1];
         if (prop.type === 'lighthouse') {
-          const gulls = new Gulls(new Vector3(px, y + 5.9, pz));
+          const gulls = new Gulls(new Vector3(px, y + 7.8, pz));
           this.scene.add(gulls.group);
           this.addUpdater((t) => gulls.update(t, this.reduced));
         } else if (prop.type === 'puddle') {
           const fish = new PuddleFish(new Vector3(px, y + 0.012, pz), Number(prop.r ?? 1), this.lights, fishSeed++);
           this.scene.add(fish.group);
           this.addUpdater((t) => fish.update(t, this.reduced));
+        } else if (prop.type === 'tree') {
+          const k = Number(prop.scale ?? 1);
+          const petals = new Petals(BLOSSOM_CROWN.clone().multiplyScalar(k).add(new Vector3(px, y, pz)), 1.7 * k, opts.isPhone ? 60 : 130);
+          this.scene.add(petals.mesh);
+          this.addUpdater((t) => petals.update(t, this.reduced));
+        } else if (prop.type === 'reading-desk') {
+          const pages = new BookPages(new Vector3(px, y, pz));
+          this.scene.add(pages.group);
+          this.addUpdater((t) => pages.update(t, this.reduced));
         } else if (prop.type === 'brick-building') {
           const [cx, cy, cz] = ROYCE_CAT_SEAT;
           const cat = new StepCat(new Vector3(px + cx, y + cy, pz + cz), Math.PI / 4);
@@ -225,13 +258,22 @@ export class World {
     const r = this.opts.freeRect(false);
     const { w, h } = this.freeRectSize(r);
     const b = this.iso.bounds;
-    const scale = Math.min(w / (b.x1 - b.x0), h / (b.y1 - b.y0));
+    // The rock's undersides fade into haze, and the corners of the hit boxes are empty, so the view can come in past both.
+    const scale = Math.min((w * 1.06) / (b.x1 - b.x0), (h * 1.14) / (b.y1 - b.y0));
     this.fitScale = scale;
     this.iso.minScale = scale * 0.7;
-    this.iso.maxScale = scale * 2.8;
+    this.iso.maxScale = scale * 3.2;
     const view = this.iso.viewFor((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (r.left + r.right) / 2, (r.top + r.bottom) / 2, scale);
     this.iso.animateTo(view, dur);
     this.focusOn((r.top + r.bottom) / 2, dur === 0);
+    this.dirty = true;
+  }
+
+  /** The opening move: from a little closer in, back to where the view stands now. */
+  arrive(dur: number) {
+    const to: [number, number, number] = [this.iso.cx, this.iso.cy, this.iso.scale];
+    this.iso.animateTo([to[0], to[1] + 1.2, to[2] * 1.16], 0);
+    this.iso.animateTo(to, dur);
     this.dirty = true;
   }
 
@@ -250,9 +292,8 @@ export class World {
     const b = screenPlaneBounds(corners(island));
     const bw = b.x1 - b.x0;
     const bh = b.y1 - b.y0;
-    // Never zoom in past the current view; zoom out if the island would not fit beside the note.
-    let scale = Math.max(this.iso.scale, this.fitScale);
-    scale = Math.min(scale, (w * 0.9) / bw, (h * 0.9) / bh);
+    // Come in close: the island fills the space it has, rim to rim.
+    let scale = Math.min((w * 1.02) / bw, (h * 1.02) / bh, this.iso.maxScale);
     scale = Math.max(scale, this.iso.minScale);
     const view = this.iso.viewFor((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (r.left + r.right) / 2, (r.top + r.bottom) / 2, scale);
     this.iso.animateTo(view, dur);
@@ -285,14 +326,25 @@ export class World {
       // The first time the character moves, zoom in a little from the overview so it reads clearly.
       if (!this.hasFollowed) {
         this.hasFollowed = true;
-        const scale = Math.min(this.iso.maxScale, Math.max(this.iso.scale, this.fitScale * 1.6));
+        const scale = Math.min(this.iso.maxScale, Math.max(this.iso.scale, this.fitScale * 1.9));
         this.iso.animateTo([this.iso.cx, this.iso.cy, scale], 600);
       }
     }
     this.followTarget.copy(p);
   }
 
+  /** In a stream, or in one of the lawns' rain puddles (they dry up on a clear evening). */
+  inDip(x: number, z: number): boolean {
+    const stream = shared.uStreams.value.some((s, i) => shared.uStreamInfo.value[i].x > 0 && toLines([[[s.x, s.y], [s.z, s.w]]], x, z) < shared.uStreamInfo.value[i].x);
+    return stream || (shared.uWet.value > 0.9 && this.dips.some(([dx, dz, r]) => Math.hypot(x - dx, z - dz) < r));
+  }
+
+  onTrail(x: number, z: number): boolean {
+    return toLines(this.worn, x, z) < TRAIL_HALF;
+  }
+
   stopFollowing() {
+    this.camVel.x = this.camVel.y = 0;
     this.followTarget = null;
     this.leadGoal.set(0, 0, 0);
   }
@@ -310,10 +362,21 @@ export class World {
     const p = target.clone().add(this.reduced ? this.leadGoal.set(0, 0, 0) : this.lead);
     const r = this.opts.freeRect(false);
     const [tx, ty] = this.iso.viewFor(p.dot(ISO_RIGHT), p.dot(ISO_UP), (r.left + r.right) / 2, (r.top + r.bottom) / 2, this.iso.scale);
-    // Exponential ease: quick to start, settles softly. Reduced motion snaps.
-    const k = this.reduced ? 1 : 1 - Math.exp(-dt * 4);
-    this.iso.cx += (tx - this.iso.cx) * k;
-    this.iso.cy += (ty - this.iso.cy) * k;
+    // A critically damped spring: gathers speed as well as losing it, so the view never lurches
+    // when the character sets off. Reduced motion snaps.
+    if (this.reduced) {
+      this.iso.cx = tx;
+      this.iso.cy = ty;
+    } else {
+      const ease = (at: number, to: number, axis: 'x' | 'y') => {
+        const w = 9, k = w * dt, damp = 1 / (1 + k + 0.48 * k * k + 0.235 * k * k * k);
+        const off = at - to, push = (this.camVel[axis] + w * off) * dt;
+        this.camVel[axis] = (this.camVel[axis] - w * push) * damp;
+        return to + (off + push) * damp;
+      };
+      this.iso.cx = ease(this.iso.cx, tx, 'x');
+      this.iso.cy = ease(this.iso.cy, ty, 'y');
+    }
     this.iso.clamp();
     this.iso.apply();
     this.focusOn(this.iso.toScreen(target).y);
@@ -401,6 +464,7 @@ export class World {
     this.dirty = true;
     const rain: RainMode = mode === 'clear' ? 'none' : mode;
     this.rain.setMode(rain);
+    shared.uShafts.value = mode === 'storm' ? 1 : mode === 'drizzle' ? 0.8 : 0.5;
     shared.uRain.value = mode === 'storm' ? 1 : mode === 'drizzle' ? 0.45 : 0;
     shared.uWet.value = mode === 'clear' ? 0.75 : 1;
   }
@@ -481,6 +545,7 @@ export class World {
     );
     mesh.frustumCulled = false;
     mesh.renderOrder = -100;
+    mesh.name = 'sky';
     return mesh;
   }
 
@@ -536,6 +601,7 @@ export class World {
       if (!this.reduced) shared.uTime.value = t;
       shared.uPx.value = 1 / (this.iso.scale * this.renderer.getPixelRatio());
       this.sky.render(this.renderer, this.iso.cx / 60, this.iso.cy / 60);
+      this.fx.view(this.iso.cx, this.iso.cy, this.iso.width / this.iso.scale, this.iso.height / this.iso.scale);
       this.fx.render(this.scene, this.iso.camera, this.reduced);
       this.dirty = false;
       this.watchPerformance(now, dt);

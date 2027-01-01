@@ -7,8 +7,10 @@ import { StateMachine } from './stateMachine';
 
 /** Walking speed on the grass, in world units (voxels) per second. */
 export const WALK_SPEED = 4;
-/** Distance between footfalls; also the length of half a walk cycle. */
-export const STRIDE = 0.5;
+/** Distance between footfalls (half a walk cycle): walking, at a full run, and on a bridge. */
+export const STRIDE = 0.58;
+export const RUN_STRIDE = 0.98;
+export const BRIDGE_STRIDE = 0.6;
 /** How long the lightning flinch lasts, in seconds. */
 export const FLINCH_TIME = 0.5;
 /** A fade out and back in (Skip walking, and crossings under reduced motion). */
@@ -24,7 +26,7 @@ export const GRAVITY = 22;
 /** Half the character's width for free movement; each corner of this box must stand on open grass. */
 const FOOT = 0.22;
 
-export type PlayerEventOut = { type: 'footfall'; island: string; x: number; y: number; z: number };
+export type PlayerEventOut = { type: 'footfall'; island: string; x: number; y: number; z: number; landed?: boolean };
 
 /**
  * Turns screen-space input (x right, y up, each -1..1) into a grid step. The camera looks down
@@ -87,6 +89,8 @@ export class PlayerController {
   /** Height of the current jump above the ground, and its vertical speed. 0 / 0 when grounded. */
   hop = 0;
   private hopVel = 0;
+  /** Footfalls so far, with the part of a stride under way: drives the walk cycle. */
+  gait = 0;
   /** Ground velocity (world x/z) while moving freely under held keys or the joystick. */
   readonly vel = { x: 0, z: 0 };
   /** Held input as a world x/z direction (magnitude 0–1). */
@@ -122,6 +126,16 @@ export class PlayerController {
   }
 
   /** Off the ground mid-jump. */
+  /** Speed over the ground, where 1 is a walk and RUN_MULT a full run. */
+  get pace(): number {
+    return this.trip || this.crossing ? (this.moving || this.crossingMoving ? 1 : 0) : Math.max(this.speed / WALK_SPEED, this.step ? 1 : 0);
+  }
+
+  /** How a jump is going: 1 at takeoff, 0 at the top, -1 at the landing. */
+  get rise(): number | null {
+    return this.airborne ? this.hopVel / JUMP_SPEED : null;
+  }
+
   get airborne(): boolean {
     return this.hop > 0 || this.hopVel > 0;
   }
@@ -452,7 +466,7 @@ export class PlayerController {
       this.hop = 0;
       this.hopVel = 0;
       // Landing counts as a footfall: a thud on the grass, a splash in a puddle.
-      this.events.push({ type: 'footfall', island: this.cell.island, x: this.pos.x, y: this.pos.y, z: this.pos.z });
+      this.events.push({ type: 'footfall', island: this.cell.island, x: this.pos.x, y: this.pos.y, z: this.pos.z, landed: true });
     }
   }
 
@@ -506,7 +520,7 @@ export class PlayerController {
       }
     }
 
-    if (hasInput && !this.airborne) {
+    if (hasInput) {
       // Turning toward the stick, not the slide, reads as more responsive.
       this.facing = Math.atan2(ix, iz);
       if (this.sm.state === 'reading') this.reading = null;
@@ -608,9 +622,13 @@ export class PlayerController {
   }
 
   private addDistance(d: number) {
-    const before = Math.floor(this.distance / STRIDE);
+    // Steps lengthen with speed, so a run is long strides and not a flurry of short ones.
+    const run = Math.max(0, Math.min(1, (this.pace - 1) / (RUN_MULT - 1)));
+    const before = Math.floor(this.gait);
     this.distance += d;
-    if (Math.floor(this.distance / STRIDE) > before) {
+    if (this.airborne) return; // no steps in the air
+    this.gait += d / (this.crossing ? BRIDGE_STRIDE : STRIDE + (RUN_STRIDE - STRIDE) * run);
+    if (Math.floor(this.gait) > before) {
       this.events.push({ type: 'footfall', island: this.cell.island, x: this.pos.x, y: this.pos.y, z: this.pos.z });
     }
   }

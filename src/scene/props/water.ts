@@ -1,5 +1,5 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
-import { mix, propColors, rosePine as rp } from '../../palette';
+import { mix, palette, propColors, rosePine as rp } from '../../palette';
 import type { PropSpec } from '../../content/types';
 import { STREAM_HALF, streamCourse } from '../../world/streams';
 import { boulder } from '../voxels';
@@ -40,6 +40,11 @@ function reeds(ctx: PropContext, x: number, y: number, z: number, n: number, r: 
 export function pond(ctx: PropContext, p: Vector3, spec: PropSpec) {
   const R = Number(spec.r ?? 1);
   ctx.lights.addPuddle(p, R);
+  // A few fireflies keep to the reeds.
+  for (let i = 0; i < 6; i++) {
+    const a = i * 2.4 + p.x, r = R * (0.5 + 0.9 * ((i * 0.618) % 1));
+    ctx.lights.addMote(new Vector3(p.x + Math.cos(a) * r, p.y + 0.5 + 0.9 * ((i * 0.37) % 1), p.z + Math.sin(a) * r), 0.1, palette.warmLight, 0.45);
+  }
   const r = rand(p);
   // A point on the shore (k = 1) or inside it. The water is a slightly squashed circle (lighting.ts).
   const shore = (a: number, k: number) => ({ x: p.x + (Math.cos(a) * R * k) / 0.85, z: p.z + (Math.sin(a) * R * k) / 1.1 });

@@ -1,3 +1,4 @@
+import type { Mote } from '../scene/motes';
 import {
   AdditiveBlending,
   CanvasTexture,
@@ -138,6 +139,8 @@ export class LightRig {
   private readonly s = new Vector3();
   private readonly c = new Color();
 
+  readonly motes: Mote[] = [];
+
   hover: string | null = null;
   active: string | null = null;
   private now = 0;
@@ -181,6 +184,11 @@ export class LightRig {
     this.screens.push({ index, color: new Color(color), phase: Math.random() * 10 });
   }
 
+  /** A round point of light: a spore, a spark, a firefly. */
+  addMote(at: Vector3, size: number, color: string, drift = 0.3) {
+    this.motes.push({ at, size, color, drift });
+  }
+
   /** A tiny emissive voxel (a spore or a cap spot) that fades in and out on its own slow beat. */
   addTwinkle(index: number, color: string, seed: number) {
     const r = Math.abs(Math.sin(seed * 12.9898) * 43758.5453) % 1;
@@ -208,8 +216,8 @@ export class LightRig {
   }
 
   addBeam(lamp: Vector3) {
-    const h = 13;
-    const geo = new ConeGeometry(2.3, h, 28, 1, true);
+    const h = 18;
+    const geo = new ConeGeometry(3, h, 96, 1, true);
     geo.translate(0, -h / 2, 0);
     geo.rotateZ(Math.PI / 2); // apex at the lamp, opening along +X
     const mesh = new Mesh(
@@ -229,7 +237,7 @@ void main() {
         fragmentShader: `uniform vec3 uColor; varying float vT; varying float vFace;
 void main() {
   float fade = pow(max(1.0 - vT, 0.0), 1.6) * smoothstep(0.0, 0.05, vT);
-  gl_FragColor = vec4(uColor, fade * pow(max(vFace, 0.0), 1.4) * 0.34);
+  gl_FragColor = vec4(uColor, fade * pow(max(vFace, 0.0), 2.8) * 0.4);
 }`,
         uniforms: { uIslands: world.uIslands, uColor: { value: lin(rosePine.gold) } },
         transparent: true,
@@ -310,7 +318,7 @@ void main() {
     // Grove spores and cap spots: each fades between dim and bright, out of step with the rest.
     if (this.emissiveMesh?.instanceColor && this.twinkles.length) {
       for (const w of this.twinkles) {
-        const k = still ? 0.8 : 0.3 + 0.7 * Math.pow(0.5 + 0.5 * Math.sin(t * w.rate + w.phase), 2);
+        const k = still ? 0.85 : 0.62 + 0.38 * Math.pow(0.5 + 0.5 * Math.sin(t * w.rate + w.phase), 2);
         this.emissiveMesh.setColorAt(w.index, this.c.copy(w.color).multiplyScalar(k));
       }
       this.emissiveMesh.instanceColor.needsUpdate = true;

@@ -102,6 +102,13 @@ export function shiftHeadings(html: string, by: number): string {
   });
 }
 
+/** Keeps the short parts of a "role · dates · place" line whole, so it only wraps between them. */
+export function keepParts(html: string): string {
+  // The role gets a line of its own; the dates and place go under it.
+  const split = html.replace(/^(<p><strong>[^<]*<\/strong>) · /, '$1<br>');
+  return split.replace(/ · ([^·<\n]{1,26})(?= ·|<|\n|$)/g, (_, part: string) => `\u00a0· ${part.replace(/ /g, '\u00a0').replace(/–/g, '–\u2060')}`);
+}
+
 export function sortItems(items: ContentItem[]): ContentItem[] {
   return [...items].sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
 }

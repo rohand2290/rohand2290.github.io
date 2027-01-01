@@ -11,7 +11,7 @@ const browser = await chromium.launch({ channel: 'chromium', args: ['--use-angle
 const page = await browser.newPage({ viewport: { width: 1800, height: 640 } });
 await page.addInitScript(() => (window.__fullQuality = true));
 await page.goto(server.resolvedUrls.local[0]);
-await page.waitForFunction(() => window.__world && document.querySelector('#world.ready'));
+await page.waitForFunction(() => window.__world && document.querySelector('#world.ready') && !document.querySelector('#loading'));
 for (let i = 0; i < 2; i++) await page.locator('#weather-toggle').click();
 await page.addStyleTag({ content: '#app{visibility:hidden}' });
 await page.evaluate(() => {
@@ -31,14 +31,14 @@ await Promise.all(ids.map(async (id) => {
   const p = await browser.newPage({ viewport: { width: 1280, height: 520 } });
   await p.addInitScript(() => (window.__fullQuality = true));
   await p.goto(server.resolvedUrls.local[0]);
-  await p.waitForFunction(() => window.__world && document.querySelector('#world.ready'));
+  await p.waitForFunction(() => window.__world && document.querySelector('#world.ready') && !document.querySelector('#loading'));
   await p.addStyleTag({ content: '#app{visibility:hidden}' });
   await p.evaluate((id) => {
     const w = window.__world, i = w.islands.get(id), t = i.top;
-    const up = id === 'lighthouse' ? 2.6 : 1.2;
+    const up = id === 'lighthouse' ? 2.9 : id === 'campus' ? 1.4 : 2.3; // the tall things keep their heads
     w.stopFollowing();
     w.iso.maxScale = 200;
-    w.iso.animateTo([(t.x - t.z) * Math.SQRT1_2, (-t.x + 2 * (t.y + up) - t.z) / Math.sqrt(6), 640 / i.size], 0);
+    w.iso.animateTo([(t.x - t.z) * Math.SQRT1_2, (-t.x + 2 * (t.y + up) - t.z) / Math.sqrt(6), 570 / i.size], 0);
     w.focusOn?.(innerHeight / 2, true);
   }, id);
   await p.waitForTimeout(3000);

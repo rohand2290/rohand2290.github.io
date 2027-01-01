@@ -4,8 +4,8 @@
       "id": "campus",
       "name": "Campus",
       "resumeSection": "Education",
-      "position": [-23, 0, 18],
-      "phonePosition": [6, 0, 20],
+      "position": [-20, 0, 15],
+      "phonePosition": [6, 0, 17],
       "footprint": 12,
       "label": [6.6, -2.9, 4.4],
       "props": [
@@ -18,8 +18,8 @@
         },
         {
           "type": "tree",
-          "at": [3.6, -2.6],
-          "scale": 1.15
+          "at": [3.2, -2.1],
+          "scale": 1.3
         },
         {
           "type": "puddle",
@@ -34,17 +34,6 @@
         {
           "type": "signpost",
           "at": [3.5, 3.5]
-        },
-        {
-          "type": "path",
-          "at": [0, 0],
-          "points": [
-            [-1, 3.7],
-            [0.4, 4.6],
-            [2.8, 4.4],
-            [4.4, 3.2],
-            [5.6, 0.2]
-          ]
         },
         {
           "type": "lamp-post",
@@ -67,15 +56,15 @@
       "id": "lab",
       "name": "The Lab",
       "resumeSection": "Experience",
-      "position": [-27, 1, -16],
-      "phonePosition": [-18, 1, -4],
+      "position": [-22, 1, -13],
+      "phonePosition": [-16, 1, -4],
       "footprint": 12,
       "label": [3.4, -2.9, 7.2],
       "phoneLabel": [1.4, -2.9, 7.6],
+      "spares": [[2.2, 1.7], [-2.2, 4.7], [4.2, 4.3]],
       "props": [
-        { "type": "path", "at": [0, 0], "points": [[0.5, 4.6], [0.6, 2.2], [0.7, 0.2], [1.5, -1.9]] },
-        { "type": "path", "at": [0, 0], "points": [[0.4, -1.0], [-1.6, -2.3], [-3.6, -2.5]] },
-        { "type": "shrubs", "at": [-0.9, -4.6], "bloom": "gold" },
+        { "type": "path", "at": [0, 0], "points": [[2.5, -1.5], [-1.6, -2.3], [-3.6, -2.5]] },
+        { "type": "shrubs", "at": [-2, -5.2], "bloom": "gold" },
         { "type": "bench", "at": [4.2, -0.6], "turn": -0.5 },
         {
           "type": "lab-building",
@@ -84,7 +73,7 @@
         },
         {
           "type": "helix",
-          "at": [2, -3],
+          "at": [2.4, -3],
           "item": "drexel"
         },
         {
@@ -120,7 +109,8 @@
       "phonePosition": [4, 0, -4],
       "footprint": 16,
       "label": [9.6, -3, 6],
-      "phoneLabel": [10.6, -3, -1.2],
+      "phoneLabel": [10, -2.2, -0.9],
+      "spares": [[-3.3, 3.7], [5.2, 0.7], [1.9, 5.2]],
       "props": [
         {
           "type": "graph-sculpture",
@@ -167,11 +157,6 @@
           "scale": 0.35
         },
         {
-          "type": "mushroom",
-          "at": [-0.6, -1.2],
-          "scale": 0.25
-        },
-        {
           "type": "puddle",
           "at": [6.5, 0],
           "r": 0.9
@@ -212,66 +197,42 @@
       "id": "arcade",
       "name": "Arcade",
       "resumeSection": "Projects",
-      "position": [-2, 0.5, -33],
-      "phonePosition": [-18, 0.5, -30],
+      "position": [-1, 0.5, -27],
+      "phonePosition": [-16, 0.5, -26],
       "footprint": 12,
       "label": [4.2, -2.9, 6.6],
+      "phoneLabel": [7.9, -2.3, -2.6],
+      "spares": [[-2.8, 4.7], [-4.3, -2.4], [4.2, -4.6]],
       "props": [
-        { "type": "shrubs", "at": [4.4, -3.9], "bloom": "rose" },
-        { "type": "shrubs", "at": [-2.6, -4.6], "scale": 0.9, "bloom": "iris" },
-        { "type": "bench", "at": [4.6, -1.4], "turn": -0.4 },
+        { "type": "bench", "at": [5.2, 0], "turn": -0.4 },
         {
           "type": "arcade-cabinet",
-          "at": [-1.5, 1],
+          "at": [-0.7, -1.9],
           "screen": "crt",
-          "h": 3.4,
+          "h": 5.8,
           "item": "chip8"
         },
         {
           "type": "arcade-cabinet",
-          "at": [2, 1.5],
+          "at": [4.1, -2],
           "screen": "warm",
           "h": 2.4,
           "item": "low-level"
         },
         {
           "type": "signpost",
-          "at": [3.5, 3.5]
+          "at": [1.5, 5]
         },
         {
           "type": "plaza",
-          "at": [0.2, 1.7],
-          "w": 9,
-          "d": 6
+          "at": [-0.2, 1.2],
+          "w": 8,
+          "d": 4
         },
         {
-          "type": "marquee",
-          "at": [-0.4, -2.2]
-        },
-        {
-          "type": "vending",
+          "type": "reading-desk",
           "item": "quire",
-          "at": [-4.4, -1.2]
-        },
-        {
-          "type": "string-lights",
-          "at": [0, 0],
-          "poles": [
-            [-5.3, 2.9, 1.6],
-            [5.3, 2.9, 0.6]
-          ],
-          "points": [
-            [-5.3, 2.9, 1.6],
-            [-3.0, 3.5, -2.2]
-          ]
-        },
-        {
-          "type": "string-lights",
-          "at": [0, 0],
-          "points": [
-            [2.2, 3.5, -2.2],
-            [5.3, 2.9, 0.6]
-          ]
+          "at": [-4.7, 1.2]
         },
         {
           "type": "puddle",
@@ -295,8 +256,8 @@
       "id": "lighthouse",
       "name": "Lighthouse",
       "resumeSection": "Writing and contact",
-      "position": [31, -1, -5],
-      "phonePosition": [31, -1, 14.5],
+      "position": [25, -1, -4],
+      "phonePosition": [27, -1, 12],
       "footprint": 10,
       "label": [5.6, -3, 5.6],
       "props": [
@@ -324,18 +285,7 @@
           "type": "path",
           "at": [0, 0],
           "points": [
-            [-4.6, 0.7],
-            [-2.4, 1.2],
-            [0.2, 1.4],
-            [2.2, 0.2],
-            [2.45, -1.3]
-          ]
-        },
-        {
-          "type": "path",
-          "at": [0, 0],
-          "points": [
-            [0.2, 1.4],
+            [-1.5, 0.5],
             [-0.2, 4.5]
           ]
         },

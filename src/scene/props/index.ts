@@ -1,13 +1,14 @@
-import { Matrix4, Quaternion, Vector3 } from 'three';
+import { CatmullRomCurve3, Matrix4, Quaternion, Vector3 } from 'three';
 import { mix, rosePine, palette, propColors } from '../../palette';
 import type { PropSpec } from '../../content/types';
 import { ISO_RIGHT } from '../camera';
 import { boulder, type VoxelBatch } from '../voxels';
-import { BELL, CAP, TOWER, towerWidth } from '../forms';
+import { BELL, BONNET, CAP, helixPoint, PARASOL, TOWER, towerWidth } from '../forms';
 import type { LightRig } from '../../weather/lights';
-import { bench, blossomTree, boulders, cottage, crates, lampPost, lookout, marquee, path, pine, plaza, rowboat, shrubs, stringLights, vending } from './scenery';
+import { bench, blossomTree, boulders, cottage, crates, lampPost, limb, lookout, path, pine, plaza, rowboat, shrubs, stringLights, vending } from './scenery';
+import { readingDesk } from './readingDesk';
 import { pond, stream } from './water';
-import { GRAPH_NODES, groveShroom } from '../../world/navGrid';
+import { cabinetSize, GRAPH_EDGES, GRAPH_NODES, groveShroom } from '../../world/navGrid';
 
 export interface PropContext {
   solid: VoxelBatch;
@@ -26,7 +27,6 @@ type PropBuilder = (ctx: PropContext, p: Vector3, spec: PropSpec) => void;
 
 const LEFT = ISO_RIGHT.clone().negate();
 /** Horizontal direction pointing toward the viewer (into the screen's lower half). */
-const TOWARD = new Vector3(1, 0, 1).normalize();
 
 /**
  * Campus is Royce Hall: a long brick hall on a pale arcaded base, with two square bell towers
@@ -276,28 +276,26 @@ function labBuilding(ctx: PropContext, p: Vector3) {
 }
 
 function helix(ctx: PropContext, p: Vector3) {
-  const { solid, emissive, lights } = ctx;
-  // Two strands of beads winding round each other, joined by rungs: one strand is lit.
-  const beads = 22, R = 0.66;
-  const point = (i: number, phase: number) => {
-    const a = i * 0.31;
-    return new Vector3(p.x, p.y + 0.55 + i * 0.2, p.z)
-      .addScaledVector(ISO_RIGHT, Math.sin(a + phase) * R)
-      .addScaledVector(TOWARD, Math.cos(a + phase) * R);
-  };
-  for (let i = 0; i < beads; i++) {
-    const a = point(i, 0), b = point(i, Math.PI);
-    solid.of('pad').box(a.x, a.y, a.z, 0.27, 0.27, 0.27, propColors.helixBlue);
-    emissive.of('pad').box(b.x, b.y, b.z, 0.25, 0.25, 0.25, palette.warmLight);
-    if (i % 2) continue;
-    const mid = a.clone().lerp(b, 0.5);
-    solid.beam(a, mid, 0.075, propColors.helixBlue);
-    solid.beam(mid, b, 0.075, mix(palette.warmLight, propColors.cabinet, 0.3));
+  const { solid, emissive, glow, lights } = ctx;
+  // Two strands winding round each other, one lit gold and one cool, joined by rungs in two colors.
+  const foot = 0.62, one = new Vector3(1, 1, 1), at = new Vector3(p.x, p.y + foot, p.z);
+  glow.of('strand').push(new Matrix4().compose(at, new Quaternion(), one), mix(mix(palette.warmLight, '#fff3c4', 0.6), rosePine.text, 0.1));
+  glow.of('strand').push(new Matrix4().compose(at, new Quaternion().setFromAxisAngle(SHROOM_UP, Math.PI), one), mix(rosePine.foam, rosePine.pine, 0.42));
+  const rungs = 13, rung = mix(mix(rosePine.rose, rosePine.iris, 0.5), rosePine.overlay, 0.3);
+  for (let i = 0; i < rungs; i++) {
+    const t = (i + 0.5) / rungs, a = helixPoint(t, 0).add(at), b = helixPoint(t, 1).add(at);
+    limb(solid, [a.clone().lerp(b, 0.07), b.clone().lerp(a, 0.07)], 0.16, 0.16, rung);
   }
-  solid.of('drum').standing(p.x, p.y, p.z, 1.15, 0.14, 1.15, propColors.roof);
-  solid.of('drum').standing(p.x, p.y + 0.14, p.z, 0.85, 0.14, 0.85, propColors.labTrim);
-  lights.addLamp(ctx.islandId, new Vector3(p.x, p.y + 1.3, p.z), 4, palette.warmLight, 1.6);
-  lights.addHalo(ctx.islandId, new Vector3(p.x, p.y + 2.4, p.z), 5, palette.warmLight, 0.08);
+  solid.of('drum').standing(p.x, p.y - 0.05, p.z, 2.7, 0.27, 2.7, propColors.roof);
+  solid.of('drum').standing(p.x, p.y + 0.22, p.z, 2.3, 0.2, 2.3, mix(propColors.stone, rosePine.highlightHigh, 0.25));
+  emissive.of('ring').box(p.x, p.y + 0.4, p.z, 2.34, 1.2, 2.34, mix(palette.warmLight, rosePine.base, 0.25));
+  lights.addLamp(ctx.islandId, new Vector3(p.x + 0.6, p.y + 2.6, p.z + 1.6), 6.4, palette.warmLight, 1.5);
+  lights.addHalo(ctx.islandId, new Vector3(p.x, p.y + 3.6, p.z), 7.5, palette.warmLight, 0.3, true);
+  // Sparks of gold climb beside it.
+  for (let i = 0; i < 16; i++) {
+    const a = i * 2.4, r = 1.35 + 0.5 * Math.abs(Math.sin(i * 7.3)), d = 0.05 + 0.05 * Math.abs(Math.sin(i * 3.1));
+    lights.addMote(new Vector3(p.x + Math.cos(a) * r, p.y + 0.9 + i * 0.42, p.z + Math.sin(a) * r), d * 1.5, palette.warmLight, 0.18);
+  }
 }
 
 /** Small deterministic RNG so the Grove's spots and spores land in the same place on every load. */
@@ -351,7 +349,14 @@ interface ShroomOpts {
   angle?: number;
   /** Small mushrooms get a rounder, bell-shaped cap instead of the big flat one. */
   bell?: boolean;
+  /** Or a cap shape of its own. */
+  shape?: 'parasol' | 'bonnet';
   glow?: boolean;
+  /** A color its cap leans toward, and how far (0 to 1). */
+  tint?: string;
+  tintBy?: number;
+  /** The one giant: a taller dome, a beaded hem and far more light. */
+  giant?: boolean;
 }
 
 /**
@@ -366,23 +371,26 @@ function shroom(ctx: PropContext, x: number, y: number, z: number, h: number, ca
 
   // Stem, from a bulb in the grass to a flare under the cap.
   const foot = capW * (bell ? 0.36 : 0.32);
-  f.box(solid.of('stem'), 0, h * 0.5, 0, foot, h, foot, '#ffffff', rand() * 6);
+  f.box((opts.giant ? glow : solid).of('stem'), 0, h * 0.5, 0, foot, h, foot, '#ffffff', rand() * 6);
 
   // Glowing gills, then the cap over them. No two are quite the same width, height or tint.
-  const outline = bell ? BELL : CAP;
-  const capH = capW * (bell ? 0.66 : 0.42) * (0.92 + rand() * 0.2);
+  const outline = opts.shape === 'parasol' ? PARASOL : opts.shape === 'bonnet' ? BONNET : bell ? BELL : CAP;
+  const tall = opts.shape === 'parasol' ? 0.26 : opts.shape === 'bonnet' ? 0.74 : bell ? 0.66 : opts.giant ? 0.5 : 0.42;
+  const capH = capW * tall * (0.92 + rand() * 0.2);
   const y0 = h - capH * 0.14;
   f.box(emissive.of('drum'), 0, h - 0.01, 0, capW * 0.7, 0.03, capW * 0.7, propColors.shroomGill);
   // Their light catches the lip of the hem.
   f.box(emissive.of('ring'), 0, y0 + capH * 0.015, 0, capW * 0.965, capW * 0.9, capW * 0.965, mix(rosePine.iris, rosePine.highlightHigh, 0.25));
-  const tint = mix('#ffffff', rand() < 0.5 ? rosePine.rose : rosePine.iris, rand() * 0.35);
-  f.box(glow.of(bell ? 'bell' : 'cap'), 0, y0 + capH / 2, 0, capW, capH, capW, tint, rand() * 6);
+  const lean = rand() < 0.5 ? rosePine.rose : rosePine.iris, by = rand() * 0.35;
+  const tint = mix('#ffffff', opts.tint ?? lean, opts.tintBy ?? by);
+  f.box(glow.of(opts.giant ? 'dome' : opts.shape ?? (bell ? 'bell' : 'cap')), 0, y0 + capH / 2, 0, capW, capH, capW, tint, rand() * 6);
 
   // Pale warts lying flat on the dome, larger toward the crown.
-  const spots = bell ? 4 : 9;
+  const spots = bell ? 4 : opts.giant ? 17 : 9;
   const swirl = rand() * 6;
   for (let k = 0; k < spots; k++) {
-    const u = k === 0 ? 0.12 : 0.3 + 0.55 * ((k * 0.618 + rand() * 0.2) % 1); // how far out from the middle
+    // How far out from the middle: the giant's are spread evenly over its whole dome.
+    const u = opts.giant ? 0.9 * Math.sqrt((k + 0.4) / spots) : opts.shape === 'bonnet' ? 0.55 + 0.3 * rand() : k === 0 ? 0.12 : 0.3 + 0.55 * ((k * 0.618 + rand() * 0.2) % 1);
     const a = swirl + k * 2.39996 + rand() * 0.5;
     // Find that point on the outline (listed from the hem in to the crown).
     const r = u * 0.5;
@@ -391,10 +399,20 @@ function shroom(ctx: PropContext, x: number, y: number, z: number, h: number, ca
     const [r1, v1] = outline[q], [r0, v0] = outline[q - 1];
     const v = v1 + ((v0 - v1) * (r - r1)) / (r0 - r1);
     const slope = Math.atan2((v1 - v0) * capH, (r0 - r1) * capW);
-    const d = capW * (0.15 - 0.09 * u) * (0.75 + rand() * 0.5);
+    const d = capW * (opts.giant ? 0.1 - 0.06 * u : 0.15 - 0.09 * u) * (0.75 + rand() * 0.5);
     f.lay(glow.of('pad'), Math.cos(a) * r * capW, y0 + v * capH, Math.sin(a) * r * capW, a, slope, d, propColors.shroomSpot);
   }
 
+  if (opts.giant) {
+    // Drops of light hang from the hem, and a pale frill rings the stem.
+    for (let k = 0; k < 26; k++) {
+      const a = (k / 26 + 0.05 * rand()) * Math.PI * 2, d = 0.05 + 0.1 * rand() ** 2;
+      f.box(emissive.of('pad'), Math.cos(a) * capW * 0.47, y0 - 0.04 - rand() ** 2 * 0.9, Math.sin(a) * capW * 0.47, d, d * 1.5, d, propColors.shroomGill);
+    }
+    f.box(glow.of('bell'), 0, h * 0.7, 0, foot * 1.35, h * 0.1, foot * 1.35, mix('#ffffff', rosePine.text, 0.6));
+    lights.addLamp(ctx.islandId, f.point(1.1, h * 0.35, 1.1), capW * 1.7, mix(propColors.shroomGlow, rosePine.foam, 0.45), 2.8);
+    lights.addHalo(ctx.islandId, f.point(0, h * 0.95, 0), capW * 2.8, propColors.shroomGlow, 0.18);
+  }
   if (opts.glow !== false) {
     // The glow lives under the cap, so it lights the stem and the grass around the foot.
     lights.addLamp(ctx.islandId, f.point(0, h * 0.72, 0), capW * 1.7 + 1, propColors.shroomGlow, 1.0);
@@ -404,18 +422,21 @@ function shroom(ctx: PropContext, x: number, y: number, z: number, h: number, ca
 
 /** Little companions crowded round each Grove mushroom: [dx, dz, size]. Index matches GRAPH_NODES. */
 const GROVE_COMPANIONS: [number, number, number][][] = [
-  [[0.7, 0.45, 0.24], [-0.35, 0.7, 0.16]],
-  // ProteinLens: a tight cluster, like the protein clusters it finds.
-  [[0.85, 0.35, 0.34], [-0.55, 0.8, 0.26], [0.45, 0.85, 0.2], [0.95, -0.35, 0.16]],
-  [[-0.6, 0.55, 0.2], [0.55, 0.45, 0.14]],
+  [[0.75, 0.4, 0.2], [-0.8, 0.15, 0.13]],
+  // ProteinLens: a tight cluster at the giant's foot, like the protein clusters it finds.
+  [[1.75, -0.15, 0.5], [2.15, -0.95, 0.26], [1.5, 0.55, 0.16]],
+  [[0.55, 0.35, 0.12]],
   // SchemaLoom: a row of mushrooms stepping down in size, one branch of a DAG.
-  [[0.75, 0.5, 0.36], [1.4, 0.95, 0.26], [1.95, 1.3, 0.17]],
+  [[-0.6, 0.75, 0.34], [-1.1, 1.2, 0.22], [-1.5, 1.55, 0.13]],
   // CytoFlow: a straight line of small ones running out, a pipeline.
-  [[0.8, 0.15, 0.24], [1.45, 0.3, 0.24], [2.1, 0.45, 0.24]],
+  [[0.85, 0.15, 0.24], [1.5, 0.3, 0.24], [2.15, 0.45, 0.24]],
 ];
+/** And its own kind of cap. */
+const GROVE_CAPS: ShroomOpts['shape'][] = ['parasol', undefined, 'bonnet', undefined, 'parasol'];
+/** Each cluster has its own tint, so the giant stands apart from the rest. */
+const GROVE_TINTS = [rosePine.foam, rosePine.highlightHigh, rosePine.gold, rosePine.rose, rosePine.iris];
 
 // Mycelium threads that link the mushrooms underground: the Grove's graph edges.
-const GRAPH_EDGES: [number, number][] = [[0, 1], [0, 2], [0, 3], [1, 3], [1, 4], [2, 3], [3, 4]];
 
 /** A glowing root thread from a to b, wandering a little, with short side hairs and a few sparks. */
 function mycelium(ctx: PropContext, a: Vector3, b: Vector3, seed: number) {
@@ -430,16 +451,23 @@ function mycelium(ctx: PropContext, a: Vector3, b: Vector3, seed: number) {
     const wobble = i === 0 || i === steps ? 0 : (rand() - 0.5) * 0.5;
     pts.push(a.clone().addScaledVector(dir, u).addScaledVector(side, wobble));
   }
+  // One winding thread, thickest in the middle and thinning to nothing at each foot, with hairs that curl away from it.
+  const line = new CatmullRomCurve3(pts).getPoints(steps * 4);
+  for (let k = 0; k < line.length - 1; k++) {
+    const w = 0.04 + 0.035 * Math.sin((Math.PI * (k + 0.5)) / (line.length - 1));
+    emissive.plank(line[k], line[k + 1], w, 0.03, propColors.mycelium);
+  }
   for (let i = 0; i < steps; i++) {
-    emissive.plank(pts[i], pts[i + 1], 0.07, 0.03, propColors.mycelium);
-    if (i > 0 && rand() < 0.55) {
-      const hair = pts[i].clone().addScaledVector(side, (rand() < 0.5 ? -1 : 1) * (0.25 + rand() * 0.3)).addScaledVector(dir, (rand() - 0.5) * 0.05);
-      emissive.plank(pts[i], hair, 0.04, 0.025, propColors.mycelium);
+    if (i > 0 && rand() < 0.45) {
+      const out = rand() < 0.5 ? -1 : 1, along = dir.clone().normalize();
+      const bend = pts[i].clone().addScaledVector(side, out * 0.16).addScaledVector(along, 0.16);
+      const tip = bend.clone().addScaledVector(side, out * 0.1).addScaledVector(along, 0.26);
+      emissive.plank(pts[i], bend, 0.035, 0.025, propColors.mycelium);
+      emissive.plank(bend, tip, 0.02, 0.025, propColors.mycelium);
     }
     if (rand() < 0.5) {
       const sp = pts[i].clone().lerp(pts[i + 1], rand());
-      const idx = emissive.box(sp.x, sp.y + 0.03, sp.z, 0.09, 0.04, 0.09, propColors.spore);
-      lights.addTwinkle(idx, propColors.spore, seed + i * 7);
+      lights.addMote(sp.setY(sp.y + 0.06), 0.11, propColors.spore, 0);
     }
   }
 }
@@ -449,14 +477,15 @@ function mycelium(ctx: PropContext, a: Vector3, b: Vector3, seed: number) {
  * by mycelium threads in the grass, with spores drifting in the air above the caps.
  */
 function graphSculpture(ctx: PropContext, p: Vector3) {
-  const { emissive, solid, lights } = ctx;
+  const { lights } = ctx;
   const nodes = GRAPH_NODES.map(([x, z, s]) => ({ pos: new Vector3(p.x + x, p.y, p.z + z), s }));
   GRAPH_EDGES.forEach(([a, b], i) => {
-    mycelium(ctx, nodes[a].pos.clone().setY(p.y + 0.03), nodes[b].pos.clone().setY(p.y + 0.03), 101 + i * 17);
+    mycelium(ctx, nodes[a].pos.clone().setY(p.y + 0.05), nodes[b].pos.clone().setY(p.y + 0.05), 101 + i * 17);
   });
   nodes.forEach((n, i) => {
     const { h, capW } = groveShroom(n.s);
-    shroom(ctx, n.pos.x, p.y, n.pos.z, h, capW, 7 + i * 13);
+    const giant = n.s > 1;
+    shroom(ctx, n.pos.x, p.y, n.pos.z, h, capW, 7 + i * 13, { giant, shape: GROVE_CAPS[i], tint: GROVE_TINTS[i], tintBy: giant ? 0 : 0.5 });
     // Companions sprout from the big one's foot and lean away from it, like the reference cluster.
     GROVE_COMPANIONS[i].forEach(([dx, dz, s], k) => {
       const c = groveShroom(s);
@@ -465,30 +494,22 @@ function graphSculpture(ctx: PropContext, p: Vector3) {
         lean: out,
         angle: 0.16 + 0.12 * ((k * 0.37) % 1),
         bell: true,
+        shape: GROVE_CAPS[i] === 'bonnet' ? 'bonnet' : undefined,
         glow: false,
+        tint: GROVE_TINTS[i],
+        tintBy: giant ? 0.25 : 0.55,
       });
     });
-    // Grass tufts round the base.
-    const rand = seeded(500 + i);
-    for (let k = 0; k < 5; k++) {
-      const a = rand() * Math.PI * 2;
-      const r = n.s * 0.6 + rand() * 0.7;
-      const tx = n.pos.x + Math.cos(a) * r;
-      const tz = n.pos.z + Math.sin(a) * r;
-      const th = 0.15 + rand() * 0.2;
-      solid.beam(new Vector3(tx, p.y, tz), new Vector3(tx + (rand() - 0.5) * 0.15, p.y + th, tz + (rand() - 0.5) * 0.15), 0.06, propColors.tuft);
-    }
   });
   // Spores hanging in the air over the caps.
   const rand = seeded(9001);
-  for (let k = 0; k < 46; k++) {
+  for (let k = 0; k < 36; k++) {
     const n = nodes[k % nodes.length];
     const { h } = groveShroom(n.s);
     const a = rand() * Math.PI * 2;
     const r = 0.4 + rand() * 2.2;
     const d = 0.05 + rand() * 0.05;
-    const idx = emissive.box(n.pos.x + Math.cos(a) * r, p.y + 0.6 + rand() * (h + 1.4), n.pos.z + Math.sin(a) * r, d, d, d, propColors.spore);
-    lights.addTwinkle(idx, propColors.spore, k * 3.7);
+    lights.addMote(new Vector3(n.pos.x + Math.cos(a) * r, p.y + 0.6 + rand() * (h + 1.4), n.pos.z + Math.sin(a) * r), d * 1.5, k % 6 ? propColors.spore : palette.warmLight, 0.4);
   }
 }
 
@@ -505,8 +526,15 @@ function mushroom(ctx: PropContext, p: Vector3, spec: PropSpec) {
 function arcadeCabinet(ctx: PropContext, p: Vector3, spec: PropSpec) {
   const { solid, emissive, lights } = ctx;
   const h = Number(spec.h ?? 3);
-  const w = h > 3 ? 1.5 : 1.25;
-  const d = h > 3 ? 1.4 : 1.15;
+  const { w, d } = cabinetSize(h);
+  const great = h > 5;
+  if (great) {
+    // It stands on two stone steps that meet the floor.
+    solid.standing(p.x, p.y - 0.03, p.z + 0.15, w + 1.1, 0.16, d + 1.1, propColors.tileDark);
+    solid.standing(p.x, p.y + 0.13, p.z + 0.1, w + 0.6, 0.14, d + 0.6, mix(propColors.tileLight, propColors.tileDark, 0.6));
+    p = p.clone().setY(p.y + 0.27);
+  }
+  const k = Math.max(1, h / 3.4); // the fittings grow with the great one
   const color = spec.screen === 'crt' ? palette.crtScreen : palette.warmLight;
   const { cabinetSide, cabinetFront, cabinetTrim, cabinetBezel, cabinetButton, cabinetStick } = propColors;
   const y0 = p.y, zf = p.z + d / 2;
@@ -538,17 +566,28 @@ function arcadeCabinet(ctx: PropContext, p: Vector3, spec: PropSpec) {
   // The screen leans back between the panels.
   const s0 = at(0.2, 0.5), s1 = at(0.08, 0.81);
   solid.push(sloped(s0, s1, w - 2 * t, 1, 0, 0.05), cabinetBezel);
-  const idx = emissive.push(sloped(s0, s1, w - 2 * t - 0.2, 0.78, 0.035, 0.03), color);
-  lights.addScreen(idx, color);
+  const back = great ? mix(color, rosePine.base, 0.72) : color;
+  const idx = emissive.push(sloped(s0, s1, w - 2 * t - 0.2, 0.78, 0.035, 0.03), back);
+  lights.addScreen(idx, back);
+  if (great) {
+    // A game of paddle and ball on the screen: two bats, a dotted net and the score.
+    const on = sloped(s0, s1, 1, 0.78, 0.055, 0.03), W = w - 2 * t - 0.2;
+    const dot = (x: number, y: number, sx: number, sy: number, c: string) => emissive.push(on.clone().multiply(new Matrix4().compose(new Vector3(x * W, y, 0), new Quaternion(), new Vector3(sx, sy, 1))), c);
+    for (let i = 0; i < 7; i++) dot(0, -0.42 + i * 0.14, 0.05, 0.07, mix(color, rosePine.base, 0.3));
+    dot(-0.41, 0.1, 0.1, 0.3, color);
+    dot(0.41, -0.16, 0.1, 0.3, color);
+    dot(0.17, 0.06, 0.12, 0.085, rosePine.gold);
+    for (const [x, n] of [[-0.2, 2], [0.14, 3]] as const) for (let i = 0; i < n; i++) dot(x + i * 0.055, 0.36, 0.06, 0.13, rosePine.rose);
+  }
   // Control deck: a stick with a ball top, and buttons.
   const deck = (x: number, u: number) => at(0.46, 0.462).lerp(at(0.22, 0.503), u).setX(p.x + x * w);
   solid.push(sloped(at(0.46, 0.462), at(0.22, 0.503), w - 2 * t, 1, 0, 0.05), mix(cabinetFront, cabinetSide, 0.4));
   const stick = deck(-0.2, 0.5);
-  solid.beam(stick, stick.clone().add(new Vector3(0, 0.2, 0.02)), 0.035, cabinetStick);
-  solid.of('pad').box(stick.x, stick.y + 0.22, stick.z + 0.02, 0.12, 0.12, 0.12, cabinetButton);
+  solid.beam(stick, stick.clone().add(new Vector3(0, 0.2 * k, 0.02)), 0.035 * k, cabinetStick);
+  solid.of('pad').box(stick.x, stick.y + 0.22 * k, stick.z + 0.02, 0.12 * k, 0.12 * k, 0.12 * k, cabinetButton);
   for (const [bx, u, c] of [[0.06, 0.4, cabinetButton], [0.17, 0.62, cabinetTrim], [0.28, 0.5, rosePine.foam]] as const) {
     const b = deck(bx, u);
-    solid.of('drum').box(b.x, b.y + 0.035, b.z, 0.095, 0.05, 0.095, c);
+    solid.of('drum').box(b.x, b.y + 0.035 * k, b.z, 0.095 * k, 0.05 * k, 0.095 * k, c);
   }
   // Lit marquee in the hood.
   solid.box(p.x, y0 + h * 0.92, p.z + 0.345 * d, w - 2 * t, h * 0.09, 0.05, cabinetBezel);
@@ -556,12 +595,37 @@ function arcadeCabinet(ctx: PropContext, p: Vector3, spec: PropSpec) {
   // Side art on the panel the camera sees: a sun over two stripes.
   const xs = p.x + w / 2 + 0.006;
   const onSide = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2);
-  solid.of('drum').push(new Matrix4().compose(new Vector3(xs, y0 + h * 0.66, p.z - d * 0.16), onSide, new Vector3(d * 0.4, 0.012, d * 0.4)), mix(rosePine.gold, cabinetSide, 0.3));
+  if (great) INVADER.forEach((row, j) => [...row].forEach((v, i) => {
+    if (v === '#') solid.box(xs, y0 + h * 0.77 - j * 0.14, p.z - d * 0.16 - (i - 5) * 0.14, 0.014, 0.14, 0.14, mix(rosePine.gold, rosePine.rose, 0.4));
+  }));
+  else solid.of('drum').push(new Matrix4().compose(new Vector3(xs, y0 + h * 0.66, p.z - d * 0.16), onSide, new Vector3(d * 0.4, 0.012, d * 0.4)), mix(rosePine.gold, cabinetSide, 0.3));
   for (const [y, c] of [[0.4, rosePine.love], [0.345, rosePine.gold]] as const) solid.box(xs, y0 + h * y, p.z - d * 0.12, 0.012, h * 0.035, d * 0.74, mix(c, cabinetSide, 0.35));
   const sy = y0 + h * 0.655;
 
-  lights.addLamp(ctx.islandId, new Vector3(p.x, sy - 0.2, zf + 0.55), h > 3 ? 4.6 : 3.8, color, 1.9);
-  lights.addHalo(ctx.islandId, new Vector3(p.x, sy, zf + 0.5), 4.5, color, 0.07);
+  lights.addLamp(ctx.islandId, new Vector3(p.x, sy - 0.2, zf + 0.55), h > 3 ? 4.6 + (k - 1) * 2 : 3.8, color, 1.9);
+  lights.addHalo(ctx.islandId, new Vector3(p.x, sy, zf + 0.5), 4.5 * k, color, 0.07);
+  if (great) moonSign(ctx, new Vector3(p.x, y0 + h + 0.75, p.z - d * 0.12), w, d, h, y0, p.z);
+}
+
+const INVADER = ['..#.....#..', '...#...#...', '..#######..', '.##.###.##.', '###########', '#.#######.#', '#.#.....#.#', '...##.##...'];
+
+/** The great cabinet's crown: a round sign rising behind its hood like a moon, with a pixel invader on it, and neon down both its sides. */
+function moonSign(ctx: PropContext, c: Vector3, w: number, d: number, h: number, y0: number, z: number) {
+  const { solid, emissive, lights } = ctx;
+  const face = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2);
+  const disc = (batch: VoxelBatch, dz: number, size: number, thick: number, color: string) =>
+    batch.push(new Matrix4().compose(new Vector3(c.x, c.y, c.z + dz), face, new Vector3(size, thick, size)), color);
+  for (const [sw, sh] of [[w * 0.98, 0.3], [w * 0.8, 0.6]] as const) solid.standing(c.x, y0 + h - 0.08, c.z - 0.12, sw, sh, 0.5, propColors.cabinetSide);
+  disc(solid.of('drum'), 0, 3.9, 0.5, propColors.marqueeBody);
+  disc(solid.of('drum'), 0.24, 3.5, 0.06, propColors.marqueeFace);
+  disc(emissive.of('ring'), 0.3, 3.66, 2.6, rosePine.love);
+  const px = 0.215;
+  INVADER.forEach((row, j) => [...row].forEach((v, i) => {
+    if (v === '#') emissive.box(c.x + (i - 5) * px, c.y + 1.2 - j * px, c.z + 0.3, px * 0.92, px * 0.92, 0.06, rosePine.gold);
+  }));
+  for (const s of [-1, 1]) emissive.of('cabinet').standing(c.x + s * (w / 2 - 0.065), y0, z, 0.06, h * 1.016, d * 1.04, mix(rosePine.love, rosePine.base, 0.6));
+  lights.addLamp(ctx.islandId, new Vector3(c.x, c.y - 1, c.z + 3), 6.5, rosePine.love, 1.3);
+  lights.addHalo(ctx.islandId, new Vector3(c.x, c.y, c.z + 0.4), 8, rosePine.love, 0.1);
 }
 
 function octagon(batch: VoxelBatch, x: number, y: number, z: number, W: number, h: number, color: string) {
@@ -575,8 +639,9 @@ function octagon(batch: VoxelBatch, x: number, y: number, z: number, W: number, 
 function lighthouse(ctx: PropContext, p: Vector3) {
   const { solid, emissive, lights } = ctx;
   const { lighthouseWhite: white, lighthouseBand: red, lighthouseFrame: frame, lighthouseStone: stone, lighthouseRock: rockColor } = propColors;
-  const oct = (y: number, W: number, h: number, c: string, batch = solid) => octagon(batch, p.x, p.y + y, p.z, W, h, c);
-  const drum = (y: number, W: number, h: number, c: string) => solid.of('drum').standing(p.x, p.y + y, p.z, W, h, W, c);
+  const S = 1.2; // as wide as the shaft (see towerWidth)
+  const oct = (y: number, W: number, h: number, c: string, batch = solid) => octagon(batch, p.x, p.y + y, p.z, W * S, h, c);
+  const drum = (y: number, W: number, h: number, c: string) => solid.of('drum').standing(p.x, p.y + y, p.z, W * S, h, W * S, c);
 
   // Two courses of stone.
   const plinth = 0.62;
@@ -589,18 +654,18 @@ function lighthouse(ctx: PropContext, p: Vector3) {
 
   // Door at the foot and a lit window partway up, both on the lit (+z) face.
   const zDoor = p.z + towerWidth(0.08) / 2;
-  solid.standing(p.x, p.y + plinth, zDoor - 0.06, 0.46, 0.8, 0.2, white);
-  solid.standing(p.x, p.y + plinth, zDoor, 0.32, 0.68, 0.12, rosePine.base);
+  solid.standing(p.x, p.y + plinth, zDoor - 0.06, 0.58, 1.02, 0.2, white);
+  solid.standing(p.x, p.y + plinth, zDoor, 0.42, 0.88, 0.12, mix(red, rosePine.overlay, 0.35));
   solid.standing(p.x, p.y + 0.36, zDoor + 0.16, 0.56, 0.13, 0.24, stone);
   const winY = p.y + plinth + 3.5 * bandH;
   const zWin = p.z + towerWidth(0.5) / 2;
-  solid.box(p.x, winY, zWin - 0.04, 0.34, 0.5, 0.14, white);
-  emissive.box(p.x, winY, zWin + 0.02, 0.2, 0.36, 0.06, palette.warmLight);
+  solid.box(p.x, winY, zWin - 0.04, 0.42, 0.62, 0.14, white);
+  emissive.box(p.x, winY, zWin + 0.02, 0.26, 0.46, 0.06, palette.warmLight);
 
   // Gallery: a white trim, the deck, and a rail on slim posts.
   drum(top, 1.62, 0.08, white);
   drum(top + 0.08, 1.92, 0.13, red);
-  const deck = top + 0.21, railH = 0.36, railR = 0.89;
+  const deck = top + 0.21, railH = 0.42, railR = 0.89 * S;
   for (let k = 0; k < 14; k++) {
     const a = (k / 14) * Math.PI * 2;
     solid.standing(p.x + Math.cos(a) * railR, p.y + deck, p.z + Math.sin(a) * railR, 0.045, railH, 0.045, white);
@@ -609,16 +674,16 @@ function lighthouse(ctx: PropContext, p: Vector3) {
 
   // Lantern room: frame ring, glowing glass, eight posts on the corners, top ring.
   oct(deck, 1.02, 0.14, frame);
-  const glassY = deck + 0.14, glassH = 0.76;
+  const glassY = deck + 0.14, glassH = 0.95;
   oct(glassY, 0.86, glassH, palette.warmLight, emissive);
-  const postR = (0.9 / 2) / Math.cos(Math.PI / 8);
+  const postR = ((0.9 * S) / 2) / Math.cos(Math.PI / 8);
   for (let k = 0; k < 8; k++) {
     const ang = Math.PI / 8 + (k * Math.PI) / 4;
     const px = p.x + Math.cos(ang) * postR, pz = p.z + Math.sin(ang) * postR;
     solid.beam(new Vector3(px, p.y + glassY, pz), new Vector3(px, p.y + glassY + glassH, pz), 0.07, frame);
   }
   oct(glassY + glassH, 1.02, 0.08, frame);
-  solid.of('spire').box(p.x, p.y + glassY + glassH + 0.06, p.z, 1, 1, 1, '#ffffff');
+  solid.of('spire').box(p.x, p.y + glassY + glassH + 0.06, p.z, S, S, S, '#ffffff');
 
   // Boulders banked against the footing (kept inside the nav footprint).
   for (const [ox, oz, s, turn, c] of [
@@ -630,7 +695,7 @@ function lighthouse(ctx: PropContext, p: Vector3) {
     [1.2, -0.4, 0.62, 0.9, rockColor],
     [-0.3, -1.15, 0.8, 0.3, stone],
   ] as const) {
-    boulder(solid, p.x + ox, p.y, p.z + oz, s, turn, c, 1);
+    boulder(solid, p.x + ox * 1.16, p.y, p.z + oz * 1.16, s * 1.15, turn, c, 1);
   }
 
   const lamp = new Vector3(p.x, p.y + glassY + glassH / 2, p.z);
@@ -653,8 +718,9 @@ function signpost(ctx: PropContext, p: Vector3) {
 /** A small lab terminal: a dark console with a green screen and a warm status light. */
 function terminal(ctx: PropContext, p: Vector3) {
   const { solid, emissive, lights } = ctx;
-  solid.standing(p.x, p.y, p.z, 0.9, 1.25, 0.8, propColors.cabinet);
-  solid.standing(p.x, p.y + 1.25, p.z - 0.1, 0.9, 0.35, 0.6, propColors.cabinet);
+  const shell = mix(propColors.cabinet, rosePine.iris, 0.3);
+  solid.standing(p.x, p.y, p.z, 0.9, 1.25, 0.8, shell);
+  solid.standing(p.x, p.y + 1.25, p.z - 0.1, 0.9, 0.35, 0.6, shell);
   const idx = emissive.box(p.x, p.y + 0.95, p.z + 0.41, 0.6, 0.38, 0.04, palette.crtScreen);
   lights.addScreen(idx, palette.crtScreen);
   emissive.box(p.x + 0.3, p.y + 1.45, p.z + 0.21, 0.1, 0.1, 0.03, palette.warmLight);
@@ -670,7 +736,6 @@ const builders: Record<string, PropBuilder> = {
   path,
   'lamp-post': lampPost,
   crates,
-  marquee,
   plaza,
   'string-lights': stringLights,
   vending,
@@ -688,6 +753,7 @@ const builders: Record<string, PropBuilder> = {
   'forest-tree': pine,
   'arcade-cabinet': arcadeCabinet,
   lighthouse,
+  'reading-desk': readingDesk,
 };
 
 export function buildProp(ctx: PropContext, spec: PropSpec) {

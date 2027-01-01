@@ -31,11 +31,13 @@ export class Labels {
     for (const [id, el] of this.els) this.sizes.set(id, { w: el.offsetWidth, h: el.offsetHeight });
   }
 
-  /** `floor` is the top of the nav and `ceiling` the bottom of the header: a sign that would run into either steps aside, since the nav names the island too. */
-  place(id: string, x: number, y: number, floor = Infinity, ceiling = 0) {
+  /** `floor` is the top of the nav and `ceiling` the bottom of the header: a sign that would touch the nav slides up a little, and one that would run into either steps aside, since the nav names the island too. */
+  place(id: string, x: number, y: number, floor = Infinity, ceiling = 0, slide = true) {
     const el = this.els.get(id);
     const size = this.sizes.get(id);
     if (!el || !size) return;
+    const lowest = floor - size.h - 8;
+    if (slide && y > lowest && y - lowest < 64) y = lowest;
     // Nudge a sign fully on screen when its island is near an edge; let it go when the island has left.
     const onScreen = x >= 0 && x <= window.innerWidth;
     const left = onScreen ? Math.min(window.innerWidth - size.w - 4, Math.max(4, x - size.w / 2)) : x - size.w / 2;

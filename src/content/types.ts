@@ -36,6 +36,8 @@ export interface IslandSpec {
   /** Label anchor offset from the top center; the label hangs below this point, clear of the props. */
   label: [number, number, number];
   props: PropSpec[];
+  /** Free [x, z] spots that `npm run new-project` can fill (see world/spares.ts). */
+  spares?: [number, number][];
   /** Water spilling off the rim: world angle in degrees (0 = +x, 90 = +z) and sheet width. */
   waterfalls?: { angle: number; width?: number }[];
 }

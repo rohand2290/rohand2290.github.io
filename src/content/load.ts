@@ -2,7 +2,7 @@ import { marked } from 'marked';
 import worldJson from '../../content/islands.json';
 import siteJson from '../../content/site.json';
 import { renderStack } from './stack';
-import { parseMarkdownFile, shiftHeadings, sortItems } from './frontmatter';
+import { keepParts, parseMarkdownFile, shiftHeadings, sortItems } from './frontmatter';
 import type { ContentItem, IslandSpec, SiteSpec, WorldSpec } from './types';
 
 export type { ContentItem, IslandSpec, SiteSpec, WorldSpec } from './types';
@@ -38,5 +38,5 @@ export function findItem(islandId: string, itemId: string): ContentItem | undefi
 }
 
 export function renderBody(item: ContentItem): string {
-  return renderStack(shiftHeadings(marked.parse(item.body, { async: false }) as string, 1));
+  return renderStack(keepParts(shiftHeadings(marked.parse(item.body, { async: false }) as string, 1)));
 }

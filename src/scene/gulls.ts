@@ -75,14 +75,14 @@ export class Gulls {
   constructor(private readonly center: Vector3, count = 3) {
     for (let i = 0; i < count; i++) {
       const { root, wings } = buildGull();
-      root.scale.setScalar(1.25 + (i % 2) * 0.2);
+      root.scale.setScalar(1.55 + (i % 2) * 0.25);
       this.group.add(root);
       this.gulls.push({
         root,
         wings,
-        radius: 2.6 + i * 0.9,
-        height: 3.6 + i * 0.75, // high enough that even the near side of the loop clears the lamp
-        speed: (0.42 - i * 0.06) * (i === 1 ? -1 : 1), // one flies the other way round
+        radius: 3.4 + i * 0.9,
+        height: 4.9 + i * 0.75, // high enough that even the near side of the loop clears the lamp
+        speed: 0.36, // all alike, so they keep their distance round the loop
         phase: (i * Math.PI * 2) / count,
         flapPhase: i * 2.3,
       });
@@ -94,17 +94,17 @@ export class Gulls {
     if (still) {
       if (this.placedStill) return false;
       this.placedStill = true;
-      for (const g of this.gulls) this.pose(g, g.phase, 0, 0.15);
+      for (const g of this.gulls) this.pose(g, g.phase, 0, 0.24);
       return true;
     }
     this.placedStill = false;
     for (const g of this.gulls) {
-      const angle = g.phase + t * g.speed;
+      const angle = g.phase + t * g.speed + 0.18 * Math.sin(t * 0.23 + g.flapPhase);
       const bob = Math.sin(t * 0.7 + g.phase * 2) * 0.25;
       // Mostly gliding with a slight dihedral; every so often a short burst of wingbeats.
       const burst = Math.max(0, Math.sin(t * 0.45 + g.flapPhase) - 0.55) / 0.45;
       const flap = burst * Math.sin(t * 11 + g.flapPhase) * 0.7;
-      this.pose(g, angle, bob, 0.12 + flap);
+      this.pose(g, angle, bob, 0.24 + flap);
     }
     return true;
   }
@@ -123,7 +123,7 @@ export class Gulls {
     g.root.rotation.x = dir * 0.32;
     for (const w of g.wings) {
       w.inner.rotation.x = -w.side * wingLift;
-      w.outer.rotation.x = -w.side * wingLift * 0.6;
+      w.outer.rotation.x = w.side * (0.3 - wingLift * 0.8); // tips droop: the wing is a soft arch
     }
   }
 }

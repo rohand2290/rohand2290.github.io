@@ -1,0 +1,92 @@
+/*
+ * The loading page: the world's own sky, out of focus, behind two banks of cloud with a rope of lamps
+ * strung between them. A lamp lights for each step of loading. Then the clouds part on the world, the
+ * name goes up to its place in the header and the controls come in (src/ui/loading.ts).
+ * Everything moves by transform and opacity alone, so it stays smooth while the world is being built.
+ */
+#loading { position: fixed; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; --mid: 50vh; }
+.loading-sky { transition: opacity 0.4s ease 0.5s; }
+
+.cloud { position: absolute; transition: translate 1.3s cubic-bezier(0.45, 0, 0.5, 1) 0.2s, scale 1.3s cubic-bezier(0.45, 0, 0.5, 1) 0.2s, opacity 0.4s ease 1.1s; }
+.cloud img { display: block; width: 100%; opacity: 0; transition: opacity 0.5s ease; animation: drift 9s ease-in-out infinite alternate; }
+.cloud img.in { opacity: 1; }
+.cloud-left { width: 620px; right: calc(50% + 120px); top: calc(var(--mid) - 205px); }
+.cloud-right { width: 600px; left: calc(50% + 125px); top: calc(var(--mid) - 190px); }
+.cloud-right img { animation-duration: 11s; animation-direction: alternate-reverse; }
+.cloud-sea { width: max(112vw, 1150px); left: 50%; margin-left: calc(max(112vw, 1150px) / -2); top: calc(var(--mid) + 90px); }
+.cloud-sea::after { content: ''; position: absolute; inset: 99% 0 -60vh; background: #4f475e; }
+.cloud-sea img { animation-duration: 13s; }
+@keyframes drift { from { translate: -10px 3px; } to { translate: 10px -3px; } }
+
+.lamps { position: absolute; left: 50%; top: calc(var(--mid) - 14px); width: 640px; margin-left: -320px; opacity: 0; transition: opacity 0.5s ease, translate 0.9s ease; }
+html:not(.parting) #loading:has(.cloud-left .in) .lamps { opacity: 1; } /* the rope comes with the clouds that hold it */
+.lamps svg { display: block; width: 100%; stroke: #a08a96; stroke-width: 2.5; }
+.lamp, .lamp::before, .lamp::after { position: absolute; width: 36px; height: 55px; }
+.lamp { left: var(--at); top: var(--drop); margin-left: -18px; transform-origin: 50% 0; animation: sway 3.4s ease-in-out infinite alternate; }
+.lamp:nth-of-type(even) { animation-duration: 4.1s; animation-direction: alternate-reverse; }
+@keyframes sway { from { rotate: -3.5deg; } to { rotate: 3.5deg; } }
+/* The lantern, cold and then lit: the same little hat and glass as the lamp posts'. */
+.lamp::before {
+  content: '';
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 46'%3E%3Cpath d='M15 0v12' stroke='%23a08a96' stroke-width='2'/%3E%3Cpath d='M6.5 21h17L22 40H8z' fill='%23857795'/%3E%3Cpath d='M16 21h7.5L22 40h-6z' fill='%23726584'/%3E%3Cpath d='M15 9c5 3 9 7 11.5 12.5h-23C6 16 10 12 15 9z' fill='%23463f5a'/%3E%3Cpath d='M15 9C10 12 6 16 3.5 21.5H11C11.5 16 13 12 15 9z' fill='%236b5f7c'/%3E%3Cpath d='M7 39.5h16V43H7z' fill='%23463f5a'/%3E%3Cpath d='M14.2 21h1.6v19h-1.6z' fill='%23463f5a'/%3E%3C/svg%3E") 0 0 / 100% 100%;
+}
+.lamp::after {
+  content: '';
+  width: 130px; height: 130px; left: -47px; top: -30px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 46'%3E%3Cpath d='M6.5 21.5h17L22 39.5H8z' fill='%23f6c177'/%3E%3Cpath d='M9 21.5h12l-1 16H10z' fill='%23ffe9c4'/%3E%3Cpath d='M14.4 21.5h1.2v18h-1.2z' fill='%23d99e5c'/%3E%3C/svg%3E") 47px 30px / 36px 55px no-repeat,
+    radial-gradient(closest-side, rgba(246, 193, 119, 0.5), rgba(246, 193, 119, 0.16) 45%, transparent);
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+.lamp.lit::after { opacity: 1; }
+
+/* ---------- While loading, the name stands in the middle and only the plain resume can be reached. ---------- */
+.site-name, .tagline { width: fit-content; transform-origin: 50% 50%; }
+/* The name leaves first, over cloud, so it never crosses the islands. The line under it waits in the header. */
+.site-name { transition: translate 0.85s cubic-bezier(0.5, 0, 0.2, 1), scale 0.85s cubic-bezier(0.5, 0, 0.2, 1); }
+.loading .site-name { translate: calc(50vw - var(--gutter) - 50%) calc(50vh - 190px); scale: 2.5; }
+.loading .tagline { translate: calc(50vw - var(--gutter) - 50%) calc(50vh - 165px); scale: 1.15; }
+.loading #main, .loading .island-nav, .loading .joystick, .loading .joystick-toggle, .loading .controls > :not(.btn-resume) { opacity: 0; visibility: hidden; }
+.loading .site-header::before { opacity: 0; }
+.arriving .island-nav, .arriving .joystick, .arriving .joystick-toggle, .arriving #main, .arriving .controls > :not(.btn-resume), .arriving .site-header::before, .arriving .tagline { animation: arrive 0.6s ease 0.9s both; }
+@keyframes arrive { from { opacity: 0; } }
+
+/* ---------- The clouds part. ---------- */
+.parting .loading-sky, .parting .cloud { opacity: 0; }
+.parting .cloud-left { translate: -130% -6%; scale: 1.35; }
+.parting .cloud-right { translate: 130% -8%; scale: 1.35; }
+.parting .cloud-sea { translate: 0 110%; scale: 1.2; }
+.parting .lamps { translate: 0 -24px; transition: opacity 0.35s ease 0.15s, translate 0.9s ease 0.15s; }
+
+@media (max-width: 640px) {
+  .lamps { width: 280px; margin-left: -140px; top: calc(var(--mid) - 10px); }
+  .lamps svg { stroke-width: 4; }
+  .lamp { scale: 0.72; }
+  .cloud-left { width: 330px; right: calc(50% + 36px); top: calc(var(--mid) - 112px); }
+  .cloud-right { width: 320px; left: calc(50% + 34px); top: calc(var(--mid) - 100px); }
+  .cloud-sea { width: 900px; margin-left: -520px; top: calc(var(--mid) + 70px); }
+  .loading .site-name { translate: calc(50vw - var(--gutter) - 50%) calc(50vh - 165px); scale: 2.1; }
+  .loading .tagline { translate: calc(50vw - var(--gutter) - 50%) calc(50vh - 152px); scale: 1; }
+}
+
+/* A phone on its side: everything closer together, under the resume button. */
+@media (min-width: 641px) and (max-height: 500px) {
+  #loading { --mid: 65vh; }
+  .loading .site-name { translate: calc(50vw - var(--gutter) - 50%) calc(50vh - 62px); scale: 1.6; }
+  .loading .tagline { translate: calc(50vw - var(--gutter) - 50%) calc(50vh - 58px); scale: 1; }
+}
+
+/* Until the script has shortened them, the hidden buttons would push the resume off a phone's screen. */
+@media (max-width: 640px), (min-width: 901px) {
+  .loading .controls > :not(.btn-resume) { display: none; }
+}
+
+/* Without motion: nothing drifts, and the page fades once into the world. */
+@media (prefers-reduced-motion: reduce) {
+  .cloud img, .lamp { animation: none; }
+  .site-name { transition: none; }
+  .cloud, .lamps, .loading-sky { transition: opacity 0.35s ease; }
+  .parting .cloud, .parting .lamps { translate: none; scale: none; transition: opacity 0.35s ease; }
+  .arriving * { animation-duration: 0.3s !important; animation-delay: 0.3s !important; }
+}

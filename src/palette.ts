@@ -21,15 +21,15 @@ export function mix(a: string, b: string, t: number): string {
 
 // The world's value plan, dark to light: sky, rock, grass, props, water highlights, lamps.
 const rock = mix(rp.highlightHigh, rp.muted, 0.45);
-// Pine leaning a little green and dulled, so lawns never read as water (which stays pine and foam).
-const grass = mix(mix('#3a7873', rp.muted, 0.24), rp.foam, 0.05);
+// Pine turned clearly green, so lawns never read as water (which stays pine and foam).
+const grass = mix(mix('#3f8a68', rp.pine, 0.15), rp.muted, 0.1);
 
 export const palette = {
   skyStorm: rp.overlay, cloudNear: rp.highlightMed, cloudFar: rp.surface,
   rain: mix(rp.subtle, rp.foam, 0.4), flash: mix(rp.text, rp.foam, 0.25),
   grassWet: grass, grassSpeck: mix(grass, rp.foam, 0.3), grassTip: mix(mix(grass, rp.gold, 0.16), rp.foam, 0.06),
   dirtLit: rock, dirtShadow: rp.highlightMed,
-  bark: rp.overlay, ropePlank: mix(rp.rose, rp.subtle, 0.35), brick: rp.love,
+  bark: rp.overlay, ropePlank: mix(mix(rp.rose, rp.gold, 0.15), rp.highlightHigh, 0.45), brick: rp.love,
   puddle: rp.pine, warmLight: rp.gold, crtScreen: rp.foam,
   // interface
   paper: rp.text, ink: rp.base, plate: rp.overlay,
@@ -76,7 +76,7 @@ export const propColors = {
   bridgePost: mix(rp.rose, rp.muted, 0.35),
   bridgeRope: rp.subtle,
   gullBody: rp.text,
-  gullWing: mix(rp.text, rp.subtle, 0.3),
+  gullWing: mix(rp.subtle, rp.iris, 0.3),
   gullTip: rp.base,
   gullBeak: rp.gold,
   fishBody: rp.gold,
@@ -95,7 +95,7 @@ export const propColors = {
   shroomFoot: mix(rp.subtle, rp.muted, 0.4),
   shroomSpot: rp.text,
   shroomGlow: rp.iris,
-  mycelium: rp.foam,
+  mycelium: mix(rp.foam, rp.pine, 0.62), // dimmer than the mushrooms it joins
   spore: mix(rp.foam, rp.text, 0.4),
   forestTrunk: mix(rp.overlay, rp.pine, 0.12),
   waterDeep: rp.pine,
@@ -106,9 +106,9 @@ export const propColors = {
   chimney: rp.highlightHigh,
   stone: rp.muted,
   // Trees, timber and paving.
-  pineDark: mix(mix(rp.pine, rp.base, 0.62), grass, 0.15),
-  pineLight: mix(mix(rp.pine, rp.overlay, 0.3), grass, 0.3),
-  blossom: mix(rp.love, rp.rose, 0.55),
+  pineDark: mix(mix(rp.pine, rp.base, 0.4), grass, 0.35),
+  pineLight: mix(mix(rp.pine, rp.foam, 0.15), grass, 0.6),
+  blossom: mix(mix(rp.love, rp.rose, 0.55), mix(rp.text, rp.iris, 0.3), 0.42), // cool enough to stay pink in the golden light
   wood: mix(rp.rose, rp.highlightHigh, 0.58),
   woodDark: mix(rp.rose, rp.overlay, 0.78),
   tileLight: mix(rp.subtle, rp.iris, 0.2),

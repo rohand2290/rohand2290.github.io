@@ -21,26 +21,31 @@ export interface Point3 {
 /** Half the character's footprint. A cell is blocked if a box this size around its center hits a prop. */
 const BODY_HALF = 0.4;
 
+/** How wide and deep an arcade cabinet of height `h` is. Over 5 it is the Arcade's great one. */
+export function cabinetSize(h: number) {
+  return h > 5 ? { w: h * 0.45, d: h * 0.41 } : h > 3 ? { w: 1.5, d: 1.4 } : { w: 1.25, d: 1.15 };
+}
+
 /** Ground footprint (width along x, depth along z) of each prop type that the character can't walk through. */
-function propFootprint(p: PropSpec): [number, number] | null {
+export function propFootprint(p: PropSpec): [number, number] | null {
   switch (p.type) {
     case 'brick-building':
       return [5.9, 2.9];
     case 'lab-building':
       return [3.6, 3.8];
     case 'tree':
-      return [0.3, 0.3];
+      return [1.0, 1.0];
     case 'forest-tree':
       return [0.4, 0.4];
     case 'mushroom':
       return [0.3, 0.3];
     case 'helix':
-      return [0.9, 0.9];
+      return [2.5, 2.5];
     case 'lighthouse':
-      return [3, 3];
+      return [3.3, 3.3];
     case 'arcade-cabinet': {
-      const h = Number(p.h ?? 3);
-      return h > 3 ? [1.5, 1.4] : [1.25, 1.15];
+      const { w, d } = cabinetSize(Number(p.h ?? 3));
+      return [w, d];
     }
     case 'signpost':
       return [0.9, 0.3];
@@ -50,10 +55,10 @@ function propFootprint(p: PropSpec): [number, number] | null {
       return [0.2, 0.2];
     case 'crates':
       return [1.1, 0.7];
-    case 'marquee':
-      return [5.8, 0.7];
     case 'vending':
       return [1.05, 0.8];
+    case 'reading-desk':
+      return [2.2, 1.7]; // it stands a little turned
     case 'cottage':
       return [2.4, 2];
     case 'rowboat':
@@ -76,12 +81,15 @@ export function groveShroom(s: number) {
 
 /** The glowing mushrooms of the Grove, relative to the sculpture's position: [x, z, size]. */
 export const GRAPH_NODES: [number, number, number][] = [
-  [-4.4, 0.3, 0.6],
-  [-3.0, -4.7, 0.9],
-  [-2.9, 4.2, 0.5],
-  [1.25, 2.7, 0.62],
-  [3.2, -3.3, 0.6],
+  [-5.4, 1.5, 0.42],
+  [-2.3, -2.7, 1.75], // the giant the whole Grove gathers round
+  [-1.5, 4.7, 0.3],
+  [2.3, 3.0, 0.5],
+  [4.0, -2.6, 0.6],
 ];
+
+/** Which of them the glowing roots join. */
+export const GRAPH_EDGES: [number, number][] = [[0, 1], [0, 2], [0, 3], [1, 3], [1, 4], [2, 3], [3, 4]];
 
 interface Rect {
   x: number;

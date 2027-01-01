@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
-import { propColors } from '../palette';
+import { mix, propColors, rosePine } from '../palette';
 import type { IslandSpec } from '../content/types';
 import type { LightRig } from '../weather/lights';
 import type { IslandRecord } from './islands';
@@ -48,22 +48,22 @@ void main() {
   float t = uTime * 2.4;
   float sway = (vnoise(vec2(run * 0.5 - t * 0.4, 7.0)) - 0.5) * 0.35 * fall;
   float strands = vnoise(vec2((x + sway) * 3.2 + 3.0, run * 0.55 - t));
-  float threads = vnoise(vec2((x + sway) * 11.0 + 11.0, run * 0.8 - t * 1.25));
+  float threads = vnoise(vec2((x + sway) * mix(9.0, 7.0, fall) + 11.0, run * 0.8 - t * 1.25));
   // Water falls in pulses: rounded clumps that chase each other down.
   float clump = vnoise(vec2(x * 1.7 + 20.0, run * 1.3 - t * 1.1));
   float flow = strands * 0.4 + threads * 0.32 + clump * 0.28;
   float edge = 1.0 - abs(x);
   // Foam: where it breaks over the lip, along both edges, and more of it the farther it falls.
-  float over = smoothstep(-0.02, 0.2, fall + (threads - 0.5) * 0.09 * smoothstep(0.0, 0.02, fall));
+  float over = smoothstep(0.0, 0.26, fall + (threads - 0.5) * 0.09 * smoothstep(0.0, 0.02, fall));
   float foam = smoothstep(0.42, 0.66, flow + over * 0.02 + fall * 0.22 + (1.0 - smoothstep(0.0, 0.5, edge)) * 0.2) * over;
   // On the level it is the stream's own water; it turns pale only as it goes over.
-  vec3 col = mix(vec3(0.05, 0.2, 0.24), mix(uDeep, uLight, 0.45 + 0.55 * smoothstep(0.25, 0.65, flow)), over);
+  vec3 col = mix(vec3(0.05, 0.22, 0.25), mix(uDeep, uLight, 0.62 + 0.38 * smoothstep(0.25, 0.65, flow)), over);
   float line = smoothstep(0.78, 0.97, 1.0 - abs(vnoise(vec2(x * 2.4 + 4.0, s * 0.9 - uTime * 1.3)) * 2.0 - 1.0));
   col = mix(col, uFoam, line * 0.55 * (1.0 - over));
   col = mix(col, uFoam, foam * 0.8);
   // A gleam where the sheet bends over the edge, broken by the strands.
-  float bend = smoothstep(0.0, 0.004, fall) * (1.0 - smoothstep(0.01, 0.045, fall));
-  col = mix(col, uFoam * 1.15, bend * smoothstep(0.25, 0.7, threads) * 0.3);
+  float bend = smoothstep(0.0, 0.004, fall) * (1.0 - smoothstep(0.008, 0.02 + 0.05 * strands, fall));
+  col = mix(col, uFoam * 1.15, bend * smoothstep(0.4, 0.68, threads) * 0.6);
   // Rounded: the sheet turns from the light toward its sides.
   col *= mix(1.0, 0.72 + 0.34 * smoothstep(0.0, 0.7, edge), over);
   vec3 light = uSky + uKey * max(dot(normalize(vN), uKeyDir), 0.0) * 0.8 + uFlashColor * uFlash;
@@ -73,16 +73,16 @@ void main() {
   float a = smoothstep(0.0, 0.2, edge + (threads * 0.6 + clump * 0.4 - 0.62) * 0.7 * smoothstep(0.02, 0.4, fall));
   a *= mix(0.94, smoothstep(0.25, 0.75, flow + 0.35 * (1.0 - fall)), smoothstep(0.1, 0.5, fall));
   // Strands part company, then break up into falling drops that thin out to nothing.
-  float drops = vnoise(vec2(x * 17.0 + 5.0, run * 1.9 - t * 1.7));
+  float drops = vnoise(vec2(x * 7.0 + 5.0, run * 1.9 - t * 1.7));
   float torn = smoothstep(0.22, 0.95, fall);
   a *= mix(1.0, smoothstep(torn * 0.62, torn * 0.62 + 0.3, drops * 0.55 + threads * 0.45), torn);
-  a *= 1.0 - smoothstep(0.55, 1.0, fall);
+  a *= 1.0 - smoothstep(0.5, 0.95, fall);
   // Up to the lip the ground's own water shows; the sheet takes over where it bends.
   a *= smoothstep(uLip * 0.55, uLip, s);
   gl_FragColor = vec4(col, a * 0.95);
 }`;
 
-/** Soft puffs that well up round the lip and drift off below the island. */
+/** Soft puffs that gather at the foot of a fall and drift off below the island. */
 const MIST_VERT = /* glsl */ `
 ${BOB_GLSL}
 attribute vec4 aSeed; // anchor xyz, random
@@ -103,10 +103,15 @@ void main() {
   vec4 v = viewMatrix * vec4(c, 1.0);
   v.xy += position.xy * aSize * (0.6 + life * 0.9);
   gl_Position = projectionMatrix * v;
+  // The foot of a fall that is itself out of view would hang there as a stray smudge.
+  vA *= smoothstep(0.98, 0.5, (projectionMatrix * viewMatrix * vec4(aSeed.xyz, 1.0)).y);
 }`;
 
 const MIST_FRAG = /* glsl */ `
 uniform vec3 uFoam;
+uniform vec3 uMist;
+uniform float uWet;
+uniform vec3 uKey;
 uniform vec3 uSky;
 uniform vec3 uFlashColor;
 uniform float uFlash;
@@ -118,8 +123,14 @@ ${NOISE_GLSL}
 void main() {
   float d = length(vQ);
   float n = vnoise(vQ * 1.6 + vR * 40.0 + uTime * 0.15);
-  float a = smoothstep(1.0, 0.1, d + (n - 0.5) * 0.7) * vA;
-  gl_FragColor = vec4(uFoam * (uSky * 1.3 + 0.12 + uFlashColor * uFlash), a * 0.115);
+  float a = smoothstep(1.0, 0.1, d + (n - 0.5) * 0.7) * smoothstep(1.0, 0.75, d) * vA; // gone before the quad's own edge
+  // Near the clouds' own color, and warmer on the side that faces the sun.
+  vec3 col = mix(uFoam, uMist, 0.6) * (uSky * 1.3 + 0.12 + uFlashColor * uFlash);
+  col += uKey * uMist * 0.16 * smoothstep(-0.2, 0.9, vQ.y * 0.8 - vQ.x * 0.5);
+  // Against the bright clouds of a clear evening it has to be paler and thicker to show at all.
+  float storm = smoothstep(0.75, 1.0, uWet);
+  col = mix(col * 1.2 + uMist * 0.12, col, storm);
+  gl_FragColor = vec4(col, a * mix(0.28, 0.18, storm));
 }`;
 
 export interface WaterfallSpec {
@@ -129,8 +140,8 @@ export interface WaterfallSpec {
   width?: number;
 }
 
-const FALL = 10;
-const MIST_PER_FALL = 22;
+const FALL = 15;
+const MIST_PER_FALL = 30;
 
 export class Waterfalls {
   readonly group = new Group();
@@ -166,11 +177,11 @@ export class Waterfalls {
       { p: mid.clone().add(lift).lerp(over, 0.55), fall: 0 },
       { p: over, fall: 0.001 },
     ];
-    const N = 34;
+    const N = 44;
     for (let i = 1; i <= N; i++) {
       const u = (i / N) ** 1.6;
       const drop = FALL * (0.55 * u * u + (0.45 * u * u) / (u + 0.05)); // level at the lip, so the sheet bends over it
-      pts.push({ p: over.clone().addScaledVector(out, 0.75 * (1 - Math.exp(-u * 7))).add(new Vector3(0, -drop, 0)), fall: u });
+      pts.push({ p: over.clone().addScaledVector(out, 0.75 * (1 - Math.exp(-u * 9))).add(new Vector3(0, -drop, 0)), fall: u });
     }
 
     const pos: number[] = [], flow: number[] = [], nor: number[] = [], idx: number[] = [];
@@ -181,7 +192,7 @@ export class Waterfalls {
       const next = pts[Math.min(i + 1, pts.length - 1)].p, prev = pts[Math.max(i - 1, 0)].p;
       const n = new Vector3().crossVectors(next.clone().sub(prev), side).normalize();
       if (n.dot(out) + n.y < 0) n.negate();
-      const half = (w / 2) * (fall > 0 ? 0.92 + fall * 0.75 : 0.5 + 0.38 * Math.min(1, s / 1.2));
+      const half = (w / 2) * (fall > 0 ? 0.92 + fall * 1.15 : 0.5 + 0.38 * Math.min(1, s / 1.2));
       const COLS = 8;
       for (let c = 0; c <= COLS; c++) {
         const x = (c / COLS) * 2 - 1;
@@ -224,15 +235,12 @@ export class Waterfalls {
     mesh.renderOrder = 3;
     this.group.add(mesh);
 
-    // Mist: a little at the lip, most of it where the sheet comes apart.
+    // Mist, gathered where the sheet comes apart and wider the lower it hangs.
     for (let i = 0; i < MIST_PER_FALL; i++) {
-      const r = ((i * 0.61803) % 1);
-      const low = i > 4;
-      const a = over.clone()
-        .addScaledVector(out, low ? 0.8 : 0.35)
-        .addScaledVector(side, (r - 0.5) * w * (low ? 2.6 : 1.2));
-      a.y -= low ? 3.0 + r * 5.2 : 0.3;
-      this.mist.push(a.x, a.y, a.z, r, (r - 0.5) * 1.6 + out.x * 0.7, low ? -1.1 : 0.55, (0.5 - r) * 1.6 + out.z * 0.7, low ? 2.2 + r * 2.0 : 0.9 + r * 0.4);
+      const r = (i * 0.61803) % 1, across = (i * 0.37 + 0.13) % 1 - 0.5;
+      const a = over.clone().addScaledVector(out, 0.8).addScaledVector(side, across * w * (0.7 + 3.0 * r));
+      a.y -= 4.5 + r * 8.0;
+      this.mist.push(a.x, a.y, a.z, r, side.x * across * 2 + out.x * 0.3, -1.1, side.z * across * 2 + out.z * 0.3, 2.2 + r * 3.2);
     }
   }
 
@@ -256,7 +264,7 @@ export class Waterfalls {
       new ShaderMaterial({
         vertexShader: MIST_VERT,
         fragmentShader: MIST_FRAG,
-        uniforms: { ...world, uFoam: { value: lin(propColors.waterFoam) } },
+        uniforms: { ...world, uFoam: { value: lin(propColors.waterFoam) }, uMist: { value: lin(mix(rosePine.rose, rosePine.text, 0.5)) } },
         transparent: true,
         depthWrite: false,
       }),

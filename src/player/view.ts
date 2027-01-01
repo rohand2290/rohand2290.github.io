@@ -7,6 +7,7 @@ import { NavGrid, type Cell } from '../world/navGrid';
 import { computePose, type AnimMode } from './animation';
 import { PlayerController } from './controller';
 import { CharacterModel } from './model';
+import { world as light } from '../scene/lighting';
 
 /** How far planks sink under the character, for bridge weights 1, 2, 3. */
 const DIP_DEPTH = [0.3, 0.2, 0.12] as const;
@@ -30,6 +31,9 @@ export class Player {
   private modeTime = 0;
   private lastMode: AnimMode = 'idle';
   private lastFade = 0;
+  private pace = 0;
+  private landedAt = -10;
+  private landed = false;
   private readonly tmp = new Vector3();
 
   constructor(private readonly world: World, spec: WorldSpec, reducedMotion: boolean) {
@@ -136,8 +140,18 @@ export class Player {
     c.update(dt);
     for (const e of this.controller.drainEvents()) {
       if (e.type !== 'footfall') continue;
-      const puddle = this.grid.isPuddle(e.island, e.x, e.z);
-      if (puddle) this.world.lights.splash(new Vector3(e.x, e.y + 0.03, e.z));
+      const puddle = this.grid.isPuddle(e.island, e.x, e.z) || this.world.inDip(e.x, e.z);
+      const at = new Vector3(e.x, e.y + 0.03, e.z);
+      if (puddle) this.world.lights.splash(at);
+      if (e.landed) {
+        this.landedAt = t;
+        this.landed = true;
+      }
+      // Running feet and landings kick up a little of whatever they strike.
+      if (!this.reduced && !c.crossing && (e.landed || c.pace > 1.3 || puddle)) {
+        const ground = puddle ? 'puddle' : this.world.onTrail(e.x, e.z) ? 'trail' : 'grass';
+        this.world.puffs.kick(at, ground, e.landed ? 9 : 2, e.landed ? 3 : 1, c.vel, !!e.landed);
+      }
       this.onFootfall?.(c.crossing ? 'plank' : puddle ? 'puddle' : 'grass');
     }
     // Out on a bridge, the planks dip under the character's weight (not under reduced motion).
@@ -164,6 +178,10 @@ export class Player {
     const bt = c.bridgeT;
     const dip = bt !== null && c.crossing ? this.world.bridgeDip.offsetAt(c.crossing.from.bridge, bt) : 0;
     this.model.root.position.set(c.pos.x, c.pos.y - dip + c.hop, c.pos.z);
+    this.model.setHop(c.hop);
+    // Grass parts round the feet.
+    light.uFoot.value.set(c.pos.x, c.pos.z, c.crossing ? 0 : Math.max(0, 1 - c.hop * 1.6));
+    this.pace += (c.pace - this.pace) * (this.reduced ? 1 : 1 - Math.exp(-dt * 13));
 
     // Turn smoothly toward the walking direction (instantly under reduced motion).
     let diff = c.facing - this.shownYaw;
@@ -182,7 +200,11 @@ export class Player {
         mode,
         t,
         modeTime: this.modeTime,
-        distance: c.distance,
+        gait: c.gait,
+        pace: this.pace,
+        rise: c.rise,
+        landed: this.landed ? t - this.landedAt : 10,
+        turn: diff,
         flinch: c.flinch,
         sway: c.sway,
         // Look up at signs and tall things, down at the little graph nodes.

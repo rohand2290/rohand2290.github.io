@@ -62,9 +62,11 @@ attribute vec4 aSeed; // island center x, z, half-size, random
 uniform float uTime;
 uniform float uRain;
 uniform sampler2D uGroundMap;
+uniform sampler2D uTrailMap;
 uniform vec4 uGroundRect;
 varying vec2 vQ;
 varying float vLife;
+varying float vPool;
 float h1(float n) { return fract(sin(n) * 43758.5453); }
 void main() {
   float r = aSeed.w * 97.0;
@@ -72,7 +74,9 @@ void main() {
   float n = floor(t);
   vLife = fract(t);
   vec2 xz = aSeed.xy + (vec2(h1(r + n * 1.37), h1(r + n * 2.11 + 5.0)) * 2.0 - 1.0) * aSeed.z;
-  float y = texture2D(uGroundMap, (xz - uGroundRect.xy) * uGroundRect.z).r;
+  vec2 at = (xz - uGroundRect.xy) * uGroundRect.z;
+  float y = texture2D(uGroundMap, at).r;
+  vPool = step(0.05, max(texture2D(uGroundMap, at).a, texture2D(uTrailMap, at).g));
   // Nothing underneath, or this drop isn't falling in lighter rain: fold the quad away.
   float on = step(-30.0, y) * step(h1(r + n * 3.7), uRain);
   float size = mix(0.12, 0.42, vLife) * (0.7 + 0.6 * h1(r + 9.0)) * on;
@@ -89,17 +93,18 @@ uniform vec3 uFlashColor;
 uniform float uFlash;
 varying vec2 vQ;
 varying float vLife;
+varying float vPool;
 void main() {
-  // A thin flattened ring on the surface and two droplets thrown up from it.
+  // On water, a thin flattened ring. On land, one small crown of droplets, without a ring.
   vec2 g = vec2(vQ.x, (vQ.y + 0.55) * 1.75);
   float ring = 1.0 - smoothstep(0.0, 0.13, abs(length(g) - 0.3 - 0.5 * vLife));
   float arc = vLife * (1.0 - vLife) * 4.0;
   float drops = 0.0;
-  for (int i = 0; i < 2; i++) {
-    float s = float(i) * 1.5 - 0.6;
-    drops += 1.0 - smoothstep(0.03, 0.13, length(vQ - vec2(s * (0.25 + 0.5 * vLife), -0.5 + arc * (1.15 - 0.35 * abs(s)))));
+  for (int i = 0; i < 3; i++) {
+    float s = float(i) - 1.0;
+    drops += 1.0 - smoothstep(0.02, 0.1, length(vQ - vec2(s * (0.25 + 0.5 * vLife), -0.5 + arc * (1.15 - 0.35 * abs(s)))));
   }
-  float a = max(ring * 0.5, min(drops, 1.0) * 0.9) * (1.0 - vLife);
+  float a = mix(min(drops, 1.0) * 0.6, ring * 0.9, vPool) * (1.0 - vLife);
   gl_FragColor = vec4(uColor + uFlashColor * uFlash, a * 0.55);
 }`;
 
