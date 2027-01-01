@@ -42,6 +42,8 @@ function shape(p: PropSpec): { hw: number; hd: number; h: number } {
     }
     case 'terminal':
       return { hw: 0.45, hd: 0.4, h: 1.6 };
+    case 'vending':
+      return { hw: 0.6, hd: 0.5, h: 2.4 };
     default:
       return { hw: 0.5, hd: 0.5, h: 1 };
   }

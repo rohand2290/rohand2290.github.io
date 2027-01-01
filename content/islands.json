@@ -250,6 +250,7 @@
         },
         {
           "type": "vending",
+          "item": "quire",
           "at": [-4.4, -1.2]
         },
         {
