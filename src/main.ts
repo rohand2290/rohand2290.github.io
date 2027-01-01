@@ -1,6 +1,7 @@
 import '@fontsource/pixelify-sans/latin-400.css';
 import '@fontsource/pixelify-sans/latin-600.css';
 import '@fontsource/ibm-plex-mono/latin-400.css';
+import '@fontsource/ibm-plex-mono/latin-500.css';
 import './styles/tokens.css';
 import './styles/ui.css';
 
@@ -461,10 +462,14 @@ async function boot() {
   player = new Player(world, worldSpec, state.reduced);
   player.onFootfall = (surface) => sound.play(surface === 'plank' ? 'stepPlank' : surface === 'puddle' ? 'stepPuddle' : 'stepGrass');
   world.onFrame = () => {
-    const floor = window.innerHeight - navHeight;
+    // A phone's note is a sheet over the nav: signs behind it go, ropes and all.
+    const sheet = phoneQuery.matches && note.open ? note.el.offsetHeight : 0;
+    const floor = window.innerHeight - Math.max(navHeight, sheet);
     for (const [id, island] of world!.islands) {
       const p = world!.project(island.labelAnchor);
-      labels.place(id, p.x, p.y, floor, headerHeight);
+      // On touch screens the stick and the Read button sit in the lower corners.
+      const corner = !coarse.matches ? 0 : p.x < 150 ? 156 : p.x > window.innerWidth - 150 ? 74 : 0;
+      labels.place(id, p.x, p.y, floor - corner, headerHeight, !sheet);
     }
     updateHint();
     noteWalking();

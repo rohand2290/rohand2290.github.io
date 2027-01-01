@@ -11,6 +11,7 @@ import {
   resolveHref,
   shiftHeadings,
   sortItems,
+  keepParts,
 } from '../src/content/frontmatter.ts';
 import type { ContentItem, SiteSpec, WorldSpec } from '../src/content/types.ts';
 
@@ -76,7 +77,7 @@ export function buildResumeHtml(root: string): string {
         <h3>${esc(item.title)}</h3>
         <p class="eyebrow">${esc(item.eyebrow)}</p>
         <p class="summary">${esc(item.summary)}</p>
-        ${shiftHeadings(marked.parse(item.body, { async: false }) as string, 2)}
+        ${keepParts(shiftHeadings(marked.parse(item.body, { async: false }) as string, 2))}
         ${item.links.length ? `<p class="links">${item.links.map(linkHtml).join(' · ')}</p>` : ''}
       </article>`,
         )
@@ -103,7 +104,7 @@ export function buildResumeHtml(root: string): string {
   html { background: var(--paper); color: var(--ink); }
   .banner { display: block; width: 100%; height: clamp(190px, 34vw, 400px); object-fit: cover; object-position: 50% 45%;
     -webkit-mask-image: linear-gradient(#000 62%, transparent); mask-image: linear-gradient(#000 62%, transparent); }
-  h1, h2, h3, .actions a { font-family: "Pixelify Sans", ui-sans-serif, system-ui, sans-serif; font-weight: 600; }
+  h1, h2, h3 { font-family: "Pixelify Sans", ui-sans-serif, system-ui, sans-serif; font-weight: 600; }
   strong, h4 { font-weight: 600; }
   body { margin: 0; }
   .page { position: relative; margin: -3.5rem auto 0; max-width: 48rem; padding: 0 1rem 4rem; }
@@ -116,15 +117,15 @@ export function buildResumeHtml(root: string): string {
   h1 { font-size: clamp(2rem, 7vw, 2.6rem); text-shadow: 0 2px 0 var(--paper), 0 0 16px var(--paper); line-height: 1.1; margin: 0 0 .25rem; letter-spacing: -0.01em; }
   .tagline { margin: 0; color: var(--muted); }
   .actions { margin-top: .9rem; display: flex; flex-wrap: wrap; gap: .5rem; }
-  .actions a { display: inline-flex; align-items: center; min-height: 44px; padding: .4rem 1.1rem; border-radius: 9px; color: var(--ink);
-    box-shadow: inset 0 1px 0 #5a5478, 0 4px 0 #0f0e17;
-    text-decoration: none; background: #353150; }
-  .actions a:hover { background: #443f63; }
+  .actions a { display: inline-flex; align-items: center; min-height: 44px; padding: .4rem 1.1rem; border-radius: 14px; color: var(--ink); font-size: .93rem;
+    box-shadow: inset 0 1px 0 rgba(246,193,119,.34), inset 0 0 0 1px rgba(224,222,244,.07);
+    text-decoration: none; background: #433b5c; }
+  .actions a:hover { background: #524970; }
   .actions a.primary:hover { background: #fad39b; }
-  .actions a.primary { background: var(--accent); color: var(--paper); box-shadow: inset 0 1px 0 #ffe3b8, 0 4px 0 #a9784a; }
+  .actions a.primary { background: var(--accent); color: var(--paper); font-weight: 600; box-shadow: inset 0 1px 0 #ffe6c0; }
   h2 { font-size: 1.5rem; line-height: 1.1; margin: 2.5rem 0 .9rem; color: var(--accent); }
-  article { margin-bottom: 1.1rem; padding: 1.2rem 1.4rem 1.3rem; background: #1f1d2e; border-radius: 16px;
-    box-shadow: inset 0 1px 0 var(--line), 0 4px 0 #0f0e17; break-inside: avoid; }
+  article { margin-bottom: 1.1rem; padding: 1.2rem 1.4rem 1.3rem; background: linear-gradient(174deg, #322c45, #2f2941 120px, #262235 240px, #221f30); border-radius: 20px;
+    box-shadow: inset 0 1px 0 rgba(246,193,119,.34), inset 0 0 0 1px rgba(224,222,244,.05); break-inside: avoid; }
   h3 { font-size: 1.3rem; line-height: 1.2; margin: 0 0 .15rem; }
   h4 { font-size: .9rem; margin: .9rem 0 .2rem; }
   .eyebrow { margin: 0; font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }

@@ -35,10 +35,10 @@ await Promise.all(ids.map(async (id) => {
   await p.addStyleTag({ content: '#app{visibility:hidden}' });
   await p.evaluate((id) => {
     const w = window.__world, i = w.islands.get(id), t = i.top;
-    const up = id === 'lighthouse' ? 2.6 : 1.2;
+    const up = id === 'lighthouse' ? 2.9 : id === 'campus' ? 1.4 : 2.3; // the tall things keep their heads
     w.stopFollowing();
     w.iso.maxScale = 200;
-    w.iso.animateTo([(t.x - t.z) * Math.SQRT1_2, (-t.x + 2 * (t.y + up) - t.z) / Math.sqrt(6), 640 / i.size], 0);
+    w.iso.animateTo([(t.x - t.z) * Math.SQRT1_2, (-t.x + 2 * (t.y + up) - t.z) / Math.sqrt(6), 570 / i.size], 0);
     w.focusOn?.(innerHeight / 2, true);
   }, id);
   await p.waitForTimeout(3000);
