@@ -5,7 +5,7 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 | # | Area | Baseline | Latest accepted | Rounds | 8+ in a row | State |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Mushrooms, lighthouse roof, rocks | 4.8 | 7.1 | 1 | 0 | open |
-| 2 | Clouds and sky | 5.5 | 7.1 | 1 | 0 | open |
+| 2 | Clouds and sky | 5.5 | 6.8 | 2 | 0 | open |
 | 3 | Light, shadow, color separation | 6.0 | 7.2 | 2 | 0 | open |
 | 4 | Water, waterfalls, puddles, rain | 5.2 | 7.0 | 5 | 0 | parked |
 | 5 | Island composition, props, focal points | 6.3 | 7.3 | 1 | 0 | open |
@@ -177,3 +177,15 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 - If anyone returns to it: rebuild the fall from lip to base as one body with a rounded lip, take the cloud-colored mist for clear weather only, and add the mirror fix without touching puddle brightness.
 - The rejected change is in `shots/r13/rejected-water.patch` (git-ignored). The accepted set is still `shots/r11` (all views).
 - Next round: areas 1 and 2 tie at 7.1. Area 2 goes next, since the last whole-site check put the clouds first.
+
+### Round 14: area 2, clouds and sky. Rejected and reverted.
+
+- Tried: every cloud rebuilt from overlapping balls with crisp crowns and three clear tones under the islands' key light, flat-bottomed clouds high up on both sides, fuller smoke, a sharper sky (1.25 CSS pixels per sky pixel on desktop, 1.35 on phones) and less tilt-shift blur.
+- Critic: new 5.7, old 6.8. The accepted version is unchanged, so its latest score is now 6.8 (round 4's critic gave it 7.1). It could not judge drift, parallax, shimmer, smoke motion, flash timing, the weather change or speed.
+- Why it lost: the cloud floor read as a pile of hard boulders or plastic balls. It did prefer the new upper sky (cleaner silhouettes, better filled) and the fuller smoke.
+- The last whole-site critic asked for crisp three-tone clouds, and this one preferred soft, lit vapor. Keep the soft cloud sea.
+- Flaws in the accepted version: (1) the upper bank breaks into vertical clumps with dripping undersides and crumbs (`clear-desktop`, `flash-desktop`, top right). (2) Smoke is a string of small hard beads (`labclose`, `gulls`). (3) Empty upper sky on phones and upper left, with no ceiling, so lightning comes from nothing. Also: the nearest clouds on phones go mushy.
+- Next idea for this area: a hybrid. Keep the lower sea as it is. Redraw only the upper sky as a few large banks with clean crowns and soft flat bases, in the soft shading of the sea, on both sides and across the phone's top third, with a fainter layer behind. Fuller smoke that thins out. A sharper sky on phones.
+- Watch text contrast: clouds behind the tagline took its lowest contrast in clear weather from 7.5 to 4.7 (AA needs 4.5). Keep the top of the sky dark behind the header.
+- The rejected change is in `shots/r14/rejected-clouds.patch` (git-ignored). The accepted set is still `shots/r11` (all views).
+- Next round: area 2 (6.8) is now the lowest open area.
