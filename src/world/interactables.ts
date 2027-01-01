@@ -41,6 +41,10 @@ function shape(p: PropSpec): { hw: number; hd: number; h: number; ahead?: boolea
       const { w, d } = cabinetSize(h);
       return { hw: w / 2, hd: d / 2, h: h > 5 ? h + 2.7 : h, ahead: true }; // the great one wears a round sign
     }
+    case 'mushroom': {
+      const s = Number(p.scale ?? 0.4);
+      return { hw: s / 2, hd: s / 2, h: groveShroom(s).h + 0.5 };
+    }
     case 'terminal':
       return { hw: 0.45, hd: 0.4, h: 1.6 };
     case 'reading-desk':

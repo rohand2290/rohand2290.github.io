@@ -61,6 +61,7 @@
       "footprint": 12,
       "label": [3.4, -2.9, 7.2],
       "phoneLabel": [1.4, -2.9, 7.6],
+      "spares": [[2.2, 1.7], [-2.2, 4.7], [4.2, 4.3]],
       "props": [
         { "type": "path", "at": [0, 0], "points": [[2.5, -1.5], [-1.6, -2.3], [-3.6, -2.5]] },
         { "type": "shrubs", "at": [-2, -5.2], "bloom": "gold" },
@@ -108,7 +109,8 @@
       "phonePosition": [4, 0, -4],
       "footprint": 16,
       "label": [9.6, -3, 6],
-      "phoneLabel": [10.6, -3, -1.2],
+      "phoneLabel": [10, -2.2, -0.9],
+      "spares": [[-3.3, 3.7], [5.2, 0.7], [1.9, 5.2]],
       "props": [
         {
           "type": "graph-sculpture",
@@ -199,6 +201,8 @@
       "phonePosition": [-16, 0.5, -26],
       "footprint": 12,
       "label": [4.2, -2.9, 6.6],
+      "phoneLabel": [7.9, -2.3, -2.6],
+      "spares": [[-2.8, 4.7], [-4.3, -2.4], [4.2, -4.6]],
       "props": [
         { "type": "bench", "at": [5.2, 0], "turn": -0.4 },
         {

@@ -176,3 +176,31 @@ Last critic, new version: shape 6.5, shading 6.5, light 7, color 7, composition 
 - After the last critic, unjudged: crisper two-tone dust, splashes in streams, a shadow that leans away from the sun.
 - Critics saw only stills. How the movement and camera feel has to be checked by hand.
 - Before `shots/s2-8-before`, after `shots/s2-8c` (the last changes show in `shots/s2-9-before`).
+
+## Round 9: Interface. Kept.
+
+- Text: the pixel font is only for the name and titles. Buttons, signs, hints and key caps use IBM Plex Mono at medium weight.
+- Look: thick-lipped keys became soft matte shapes with a warm edge along the top, a shaded base and faint brush strokes on the cards.
+- Signs: hang on two ropes pinned to the rock. On phones they stay clear of bridges, the joystick and the Read button, and go completely behind an open note.
+- Reading: the role has its own line, dates and places don't split, and the header buttons and bottom bar fade out behind the panel.
+- Note pictures and the resume banner were retaken from the new world.
+
+| Blind critic | Old | New | Winner |
+| --- | --- | --- | --- |
+| 1 | 5.0 | 6.4 | new, clearly |
+| 2 | 4.8 | 6.3 | new, clearly |
+| 3 | 5.2 | 6.6 | new, clearly |
+
+Last critic, new version: shape 6.5, shading 6.5, light 6.5, color 7, composition 7, wonder 6. No score reached 8; the three tries are used.
+
+- Flaws left: (1) it is still a tidy web interface over a better-crafted world. (2) On phones, the Arcade sign's pins can miss the rock when zoomed in. (3) Gulls sometimes cross a sign.
+- After the last critic, unjudged: softer brush strokes and lighter secondary buttons.
+- Before `shots/s2-9-before`, after `shots/s2-9c` (the last changes show in `shots/s2-final-before`).
+
+## Round 10: Projects. Kept.
+
+- `npm run new-project` asks seven questions, writes the note and places a cabinet (Arcade), mushroom (Grove) or terminal (Lab) on a free spot. Three spare spots each.
+- Refuses a title already in use, a bad link and a full island, and writes nothing until the last answer.
+- Tests fill every spot in both layouts: each object can be reached from every bridge, opens its own note, and stays off trails and water.
+- Filling the spots by hand found one Lab spot that stole the signpost's prompt. It was moved and now has a test.
+- No critic: nothing changes on screen until a project is added. All nine spots filled: `shots/s2-10-full`.
