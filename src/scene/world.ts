@@ -424,13 +424,25 @@ export class World {
     const w = window.innerWidth, h = window.innerHeight;
     const pos: number[] = [];
     const across: number[] = [];
-    const ribbon = (pts: [number, number][], width: number) => {
+    /** Breaks each stretch into smaller, uneven ones, so no piece of the bolt is ruler-straight. */
+    const jag = (pts: [number, number][], times: number): [number, number][] => {
+      if (!times) return pts;
+      const out: [number, number][] = [pts[0]];
+      for (let i = 1; i < pts.length; i++) {
+        const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+        const k = 0.35 + Math.random() * 0.3, off = (Math.random() - 0.5) * 0.34;
+        out.push([x0 + (x1 - x0) * k - (y1 - y0) * off, y0 + (y1 - y0) * k + (x1 - x0) * off], [x1, y1]);
+      }
+      return jag(out, times - 1);
+    };
+    const ribbon = (coarse: [number, number][], width: number) => {
+      const pts = jag(coarse, 2);
+      const wide = (i: number) => width * (0.12 + 0.88 * (1 - i / (pts.length - 1)) ** 1.2);
       for (let i = 0; i < pts.length - 1; i++) {
         const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
         const len = Math.hypot(x1 - x0, y1 - y0) || 1;
         const nx = -(y1 - y0) / len, ny = (x1 - x0) / len;
-        // Tapers toward the tip.
-        const a = width * (1 - (0.7 * i) / pts.length), b = width * (1 - (0.7 * (i + 1)) / pts.length);
+        const a = wide(i), b = wide(i + 1); // tapers to a thread
         const corner = (x: number, y: number, s: number, k: number) => {
           pos.push(((x + nx * s * k) / w) * 2 - 1, 1 - ((y + ny * s * k) / h) * 2, 0);
           across.push(s);
@@ -438,13 +450,13 @@ export class World {
         for (const [x, y, s, k] of [[x0, y0, -1, a], [x0, y0, 1, a], [x1, y1, 1, b], [x0, y0, -1, a], [x1, y1, 1, b], [x1, y1, -1, b]]) corner(x, y, s, k);
       }
     };
-    ribbon(points, 7);
+    if (points.length) ribbon(points, 8);
     // One thinner fork from partway down.
     const at = Math.floor(points.length * 0.45);
     if (points.length > 3) {
       const [fx, fy] = points[at];
       const dir = Math.sign(fx - points[at - 1][0]) || 1;
-      ribbon([[fx, fy], [fx + dir * 34, fy + 30], [fx + dir * 42, fy + 62], [fx + dir * 78, fy + 96]], 4);
+      ribbon([[fx, fy], [fx + dir * 34, fy + 30], [fx + dir * 42, fy + 62], [fx + dir * 78, fy + 96]], 3.5);
     }
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));

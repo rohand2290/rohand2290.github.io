@@ -4,9 +4,9 @@ import { mix, rosePine as rp } from '../palette';
 import { lin, NOISE_GLSL, world } from './lighting';
 
 /**
- * The sky: a vertical gradient, separate banks of cumulus drifting high up with a fainter layer behind, and three rows of
- * a cloud sea under the islands, painted far to near. A row is a line of round heads standing on
- * columns, so every cloud has a drawn outline; smaller heads crowd its surface. Light comes from
+ * The sky: a vertical gradient, separate banks of cumulus drifting high up with a fainter layer behind, and four rows of
+ * a cloud sea under the islands, painted far to near. A row is a line of broad heaps of
+ * round heads, so every cloud has a drawn outline; smaller heads crowd its surface. Light comes from
  * the upper left, and each row sinks into mist at its foot, which parts it from the row in front.
  * Alpha carries the thin mist that drifts in front of the islands.
  */
@@ -36,38 +36,18 @@ float cell(vec2 p) {
     vec2 r = o + vec2(hash21(i + o), hash21(i + o + 41.3)) - f;
     d = min(d, dot(r, r));
   }
-  return 1.0 - sqrt(d);
+  return 1.07 - sqrt(d + 0.05); // rounded, or every head would come to a point
 }
-/** How far inside a row of cloud p is, in head widths. The row stands on y = 0; towers reach "rise". */
-float heads(vec2 p, float seed, float gap, float rise) {
+/** How far inside a row of cloud p is, in head widths. Each bank is a broad heap, tallest off-center,
+ *  on a flat base at y = 0. "wide" is the room each has: close together they overlap into a sea. */
+float bank(vec2 p, float seed, float gap, float wide) {
   float d = -1.0;
-  float at = floor(p.x);
-  for (int i = -2; i <= 2; i++) {
-    float id = at + float(i);
-    float a = hash21(vec2(id, seed)), b = hash21(vec2(id + 57.0, seed));
-    // A slow swell along the row makes towers, shoulders and gaps, instead of an even hedge.
-    float e = smoothstep(gap, gap + 0.5, vnoise(vec2(id * 0.36 + seed * 7.3, seed)));
-    vec2 v = p - vec2(id + 0.5 + (b - 0.5) * 0.6, (e * 0.8 + a * 0.2) * rise);
-    // The heads stand on columns that widen downward.
-    v = vec2(v.x / (1.0 + max(-v.y, 0.0) * 0.45), max(v.y, 0.0));
-    d = max(d, (0.42 + 0.4 * a) * mix(0.6, 1.0, e) - length(v));
-  }
-  d += (cell(p * 2.3 + seed) - 0.6) * 0.34;
-  #if OCTAVES > 2
-  d += (cell(p * 5.2 + seed * 3.0) - 0.6) * 0.12;
-  #endif
-  return d;
-}
-/** The same for the high clouds: separate banks, each a broad heap that is tallest off-center, on a flat base at y = 0. */
-float bank(vec2 p, float seed, float gap) {
-  const float WIDE = 3.9;
-  float d = -1.0;
-  float at = floor(p.x / WIDE - 0.5);
+  float at = floor(p.x / wide - 0.5);
   for (int i = 0; i <= 1; i++) {
     float id = at + float(i);
     float a = hash21(vec2(id, seed)), b = hash21(vec2(id + 57.0, seed));
     if (a < gap) continue;
-    vec2 v = p - vec2((id + 0.5 + (b - 0.5) * 0.3) * WIDE, (b - 0.5) * 0.7);
+    vec2 v = p - vec2((id + 0.5 + (b - 0.5) * 0.3) * wide, (b - 0.5) * 0.7);
     float w = 0.8 + 0.5 * a, lean = (b - 0.5) * 0.9;
     v.y *= v.y < 0.0 ? 2.1 : 1.0;
     for (int j = 0; j < 7; j++) {
@@ -95,22 +75,23 @@ void main() {
   col += uGlowCol * exp(-pow((y - 0.42) * 3.2, 2.0)) * exp(-pow((vUv.x - 0.55) * 1.5, 2.0));
 
   float narrow = mix(1.55, 1.0, smoothstep(0.5, 1.4, uAspect));
-  for (int i = -1; i < 5; i++) { // -1 is a faint far layer, 0 and 1 the high banks, 2 to 4 the sea
-    float k = max(float(i), 0.0) / 4.0;
+  for (int i = -1; i < 6; i++) { // -1 is a faint far layer, 0 and 1 the high banks, 2 to 5 the sea
+    float k = max(float(i), 0.0) / 5.0;
     bool sea = i > 1;
-    float foot = i < 0 ? 0.68 : i == 0 ? 0.8 : i == 1 ? 0.56 : i == 2 ? 0.2 : i == 3 ? 0.08 : -0.06;
-    float scale = (i < 0 ? 9.5 : i == 0 ? 7.0 : i == 1 ? 5.4 : i == 2 ? 6.0 : i == 3 ? 4.4 : 3.2) * narrow;
+    float foot = i < 0 ? 0.68 : i == 0 ? 0.8 : i == 1 ? 0.56 : i == 2 ? 0.27 : i == 3 ? 0.16 : i == 4 ? 0.05 : -0.07;
+    float scale = (i < 0 ? 9.5 : i == 0 ? 7.0 : i == 1 ? 5.4 : i == 2 ? 7.0 : i == 3 ? 5.8 : i == 4 ? 4.8 : 4.0) * narrow;
     float seed = float(i) * 3.7 + 1.0;
     vec2 p = vec2(q.x + uPan.x * mix(0.1, 0.45, k) + uTime * (i < 0 ? 0.0008 : mix(0.0012, 0.005, k)), y - foot + clamp(uPan.y, -1.0, 1.0) * 0.05 * k) * scale;
     p.x += seed * 5.0;
     float rise = sea ? 0.75 : 0.6;
     if (p.y > rise + 1.2 || (!sea && p.y < -1.0)) continue;
-    float gap = sea ? -0.1 : 0.18;
-    float d = sea ? heads(p, seed, gap, rise) : bank(p, seed, gap);
-    float a = smoothstep(0.0, 0.07, d);
+    float gap = sea ? -1.0 : 0.18, wide = sea ? 2.5 : 3.9;
+    float d = bank(p, seed, gap, wide);
+    float a = smoothstep(0.0, sea ? 0.045 : 0.07, d);
+    if (sea) a = max(a, smoothstep(0.1, -0.3, p.y)); // haze fills in between the feet
     if (a <= 0.0) continue;
     vec2 to = p + vec2(-0.1, 0.17);
-    float toward = sea ? heads(to, seed, gap, rise) : bank(to, seed, gap);
+    float toward = bank(to, seed, gap, wide);
     float lit = clamp(0.3 + (d - toward) * 2.1, 0.0, 1.0);
     // Depth below the crowns: bright tops, shaded bellies.
     float low = smoothstep(rise + 0.5, -0.35, p.y);
@@ -118,13 +99,16 @@ void main() {
     c += uLit * smoothstep(0.16, 0.02, d) * smoothstep(0.35, 0.8, lit) * 0.3; // silver lining
     c = mix(c, col, i < 0 ? 0.72 : mix(0.4, 0.08, k)); // distance
     if (!sea) c = mix(c, col, 0.85 * smoothstep(0.8, 0.9, y)); // the top stays dark behind the name and buttons
-    if (sea) c = mix(c, uMist, smoothstep(rise * 0.9, -0.45, p.y) * 0.92);
+    if (sea) c = mix(c, uMist, smoothstep(0.35, -0.4, p.y) * 0.9);
     // Lightning glows inside the cloud nearest the bolt.
     float near = exp(-pow((vUv.x - uFlashX) * 2.2, 2.0)) * smoothstep(0.1, 0.8, y + 0.25);
     c += uFlashColor * uFlash * near * (0.08 + 0.7 * lit);
     col = mix(col, c, a * (sea ? 1.0 : 0.94));
   }
   col += uFlashColor * uFlash * 0.05;
+  // The bolt leaves a hot patch of cloud at the top of the view.
+  vec2 hot = vec2((vUv.x - uFlashX) * uAspect * 2.6, (1.0 - y) * 4.2);
+  col += uFlashColor * uFlash * exp(-dot(hot, hot)) * (0.2 + 0.4 * fbm(q * 7.0 + uPan));
   float mist = smoothstep(0.34, 0.0, y) * smoothstep(0.35, 0.75, fbm(q * vec2(1.6, 3.4) + uPan * 0.8 + vec2(uTime * 0.03, 3.0)));
   gl_FragColor = vec4(col, mist);
 }`;

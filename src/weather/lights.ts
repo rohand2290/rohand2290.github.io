@@ -10,6 +10,7 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
+  PlaneGeometry,
   Quaternion,
   RingGeometry,
   ShaderMaterial,
@@ -18,9 +19,9 @@ import {
   Vector3,
 } from 'three';
 import { rosePine, palette, propColors } from '../palette';
-import { BOB_GLSL, islandBobAt, LAMPS, lin, litMaterial, world } from '../scene/lighting';
+import { BOB_GLSL, islandBobAt, LAMPS, lin, NOISE_GLSL, world } from '../scene/lighting';
 import { ISO_RIGHT } from '../scene/camera';
-import { shapeGeometry, withBob } from '../scene/voxels';
+import { withBob } from '../scene/voxels';
 
 interface Glow {
   sprite: Sprite;
@@ -51,10 +52,50 @@ interface Ripple {
 }
 
 const RIPPLE_POOL = 24;
-const SMOKE_PER_SOURCE = 6;
-const SMOKE_EVERY = 1.3;
+const SMOKE_PER_SOURCE = 11;
+const SMOKE_EVERY = 0.6;
 const SMOKE_LIFE = 6;
 const RAIN_RGB = lin(palette.rain);
+
+/** Smoke: soft round puffs that face the viewer, lit from above left like the clouds, and thin out with age. */
+function smokeMaterial(): ShaderMaterial {
+  return new ShaderMaterial({
+    vertexShader: /* glsl */ `
+${BOB_GLSL}
+varying vec2 vQ;
+varying vec2 vLife; // age from 0 to 1, and a random number
+void main() {
+  vQ = position.xy * 2.0;
+  vLife = instanceColor.rg;
+  vec4 wp = vec4(instanceMatrix[3].xyz, 1.0);
+  wp.y += islandBob(wp.xz);
+  vec4 v = viewMatrix * wp;
+  v.xy += position.xy * instanceMatrix[0].x;
+  gl_Position = projectionMatrix * v;
+}`,
+    fragmentShader: /* glsl */ `
+uniform float uTime;
+uniform vec3 uKey;
+uniform vec3 uSky;
+uniform vec3 uTint;
+uniform float uFlash;
+uniform vec3 uFlashColor;
+varying vec2 vQ;
+varying vec2 vLife;
+${NOISE_GLSL}
+void main() {
+  float n = vnoise(vQ * 2.1 + vLife.y * 50.0 - vec2(0.0, uTime * 0.12)) * 0.65 + vnoise(vQ * 4.6 + vLife.y * 90.0) * 0.35;
+  float r = length(vQ) + (n - 0.5) * 0.7;
+  float soft = mix(0.3, 0.75, vLife.x);
+  float a = smoothstep(0.85, 0.85 - soft, r) * smoothstep(0.0, 0.08, vLife.x) * pow(1.0 - vLife.x, 1.3);
+  float lit = clamp(0.5 + dot(vQ, vec2(-0.45, 0.55)) + (n - 0.5) * 0.5, 0.0, 1.0);
+  gl_FragColor = vec4(uTint * (uSky * mix(0.75, 1.25, lit) + uKey * 0.55 * lit + uFlashColor * uFlash), a * 0.8);
+}`,
+    uniforms: { ...world, uTint: { value: lin(propColors.smoke) } },
+    transparent: true,
+    depthWrite: false,
+  });
+}
 
 function glowTexture(): CanvasTexture {
   const c = document.createElement('canvas');
@@ -89,6 +130,7 @@ export class LightRig {
   private readonly ripples: (Ripple | null)[] = new Array(RIPPLE_POOL).fill(null);
   private rippleMesh!: InstancedMesh;
   private smokeMesh!: InstancedMesh;
+  private readonly smokeAge = new Color();
   private emissiveMesh: InstancedMesh | null = null;
   private readonly texture = glowTexture();
   private readonly m = new Matrix4();
@@ -224,11 +266,13 @@ void main() {
     this.rippleMesh.renderOrder = 3;
     this.group.add(this.rippleMesh);
 
-    this.smokeMesh = new InstancedMesh(shapeGeometry('puff'), litMaterial({ vertexColors: true }), Math.max(1, this.smokeSources.length * SMOKE_PER_SOURCE));
+    this.smokeMesh = new InstancedMesh(new PlaneGeometry(1, 1), smokeMaterial(), Math.max(1, this.smokeSources.length * SMOKE_PER_SOURCE));
     this.smokeMesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.smokeMesh.count = 0;
     this.smokeMesh.frustumCulled = false;
-    for (let i = 0; i < this.smokeMesh.instanceMatrix.count; i++) this.smokeMesh.setColorAt(i, new Color(propColors.smoke));
+    this.smokeMesh.setColorAt(0, new Color());
+    this.smokeMesh.instanceColor!.setUsage(DynamicDrawUsage);
+    this.smokeMesh.renderOrder = 4;
     this.group.add(this.smokeMesh);
   }
 
@@ -288,7 +332,7 @@ void main() {
     // Lighthouse beam: slow 9s sweep back and forth.
     for (const b of this.beams) b.rotation.y = Math.PI / 4 + (still ? 0 : 0.6 * Math.sin((t / 9) * Math.PI * 2));
 
-    // Chimney smoke: a puff every 1.3s rises, swells, drifts left and thins away.
+    // Chimney smoke: soft puffs rise one after another, swell, drift left and thin away.
     let n = 0;
     if (!still) {
       for (const src of this.smokeSources) {
@@ -298,10 +342,11 @@ void main() {
           if (age < 0 || age > SMOKE_LIFE || born < 0) continue;
           const life = age / SMOKE_LIFE;
           const odd = Math.abs(Math.sin(born * 7.7)); // no two puffs alike
-          const size = (0.5 + 0.8 * life) * (0.75 + 0.5 * odd) * Math.min(1, (1 - life) * 1.7);
+          const size = (0.55 + 1.75 * life) * (0.85 + 0.3 * odd);
           this.s.set(size, size, size);
           const p = src.clone().add(new Vector3(0, age * (0.46 + 0.08 * odd), 0)).addScaledVector(ISO_RIGHT, -age * (0.24 + 0.14 * odd));
           this.m.compose(p, this.q, this.s);
+          this.smokeMesh.setColorAt(n, this.smokeAge.setRGB(life, odd, 0));
           this.smokeMesh.setMatrixAt(n++, this.m);
         }
       }
@@ -309,6 +354,7 @@ void main() {
     if (this.smokeMesh) {
       this.smokeMesh.count = n;
       this.smokeMesh.instanceMatrix.needsUpdate = true;
+      this.smokeMesh.instanceColor!.needsUpdate = true;
     }
 
     // Rings from footsteps and fish.
