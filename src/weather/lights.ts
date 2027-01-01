@@ -297,9 +297,10 @@ void main() {
           const age = t - born;
           if (age < 0 || age > SMOKE_LIFE || born < 0) continue;
           const life = age / SMOKE_LIFE;
-          const size = (0.3 + 0.75 * life) * Math.min(1, (1 - life) * 2.5);
+          const odd = Math.abs(Math.sin(born * 7.7)); // no two puffs alike
+          const size = (0.5 + 0.8 * life) * (0.75 + 0.5 * odd) * Math.min(1, (1 - life) * 1.7);
           this.s.set(size, size, size);
-          const p = src.clone().add(new Vector3(0, age * 0.55, 0)).addScaledVector(ISO_RIGHT, -age * 0.32);
+          const p = src.clone().add(new Vector3(0, age * (0.46 + 0.08 * odd), 0)).addScaledVector(ISO_RIGHT, -age * (0.24 + 0.14 * odd));
           this.m.compose(p, this.q, this.s);
           this.smokeMesh.setMatrixAt(n++, this.m);
         }

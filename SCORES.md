@@ -5,7 +5,7 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 | # | Area | Baseline | Latest accepted | Rounds | 8+ in a row | State |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Mushrooms, lighthouse roof, rocks | 4.8 | 7.1 | 1 | 0 | open |
-| 2 | Clouds and sky | 5.5 | 6.8 | 2 | 0 | open |
+| 2 | Clouds and sky | 5.5 | 7.0 | 3 | 0 | open |
 | 3 | Light, shadow, color separation | 6.0 | 7.2 | 2 | 0 | open |
 | 4 | Water, waterfalls, puddles, rain | 5.2 | 7.0 | 5 | 0 | parked |
 | 5 | Island composition, props, focal points | 6.3 | 7.3 | 1 | 0 | open |
@@ -189,3 +189,15 @@ Branch `polish-2`, never pushed. Baseline `shots/loop-0`. Rules are in LOOP.md.
 - Watch text contrast: clouds behind the tagline took its lowest contrast in clear weather from 7.5 to 4.7 (AA needs 4.5). Keep the top of the sky dark behind the header.
 - The rejected change is in `shots/r14/rejected-clouds.patch` (git-ignored). The accepted set is still `shots/r11` (all views).
 - Next round: area 2 (6.8) is now the lowest open area.
+
+### Round 15: area 2, clouds and sky. Accepted.
+
+- Change: the high clouds are separate banks with domed tops and flat bases, in the soft shading of the cloud sea, on both sides and across the phone's top third, with a fainter layer behind. The top of the sky stays dark behind the header. Fuller, uneven smoke puffs that shrink sooner. The sky is drawn a little sharper (1.5 CSS pixels per sky pixel on desktop, was 1.7; 1.6 on phones, was 2.2). The cloud sea's shapes are unchanged.
+- Critic: new 7.0, old 6.0. It could not judge drift, parallax, smoke motion, flash timing and falloff, or popping.
+- Flaws: (1) smoke is solid, hard-edged lumps, like a stack of rocks (`labclose-desktop`, `gulls-desktop`). (2) The cloud sea is blurry and lumpy, with smeared columns and dark holes (`clear-desktop`, bottom corners), and big smooth balloons on phones (`campus-phone`, bottom third). (3) The bolt is an even, angular tube with no glowing origin (`flash-desktop`, `flash-phone`). Minor: the high clouds repeat one loaf shape and are faint in the storm.
+- Next idea for this area (its last round): give the sea the form of the new banks, in the same soft shading: domed lit crowns, cooler undersides, crisper near edges, haze only with distance. Not hard balls, which lost in round 14. Smoke as soft see-through puffs. A bolt that tapers and glows where it leaves the cloud.
+- The sharper sky has about 1.9 times the pixels on phones, plus one more layer: check speed on a real phone.
+- Lowest contrast under the tagline: 7.5 in clear weather, 5.7 in the storm, 3.6 for a moment during lightning (was 3.4).
+- JS 252.1 KB gzipped.
+- Before set `shots/r11`, accepted set `shots/r15` (all views).
+- Next round: area 2 (7.0) is still the lowest open area. It is the 16th and last round. The whole-site check and final comparison follow it.
