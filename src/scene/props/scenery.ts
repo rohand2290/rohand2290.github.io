@@ -236,8 +236,9 @@ export function vending(ctx: PropContext, p: Vector3) {
   solid.standing(p.x, p.y, p.z, 1.05, 2.05, 0.8, propColors.marqueeBody);
   solid.standing(p.x, p.y + 2.05, p.z, 1.13, 0.1, 0.88, rp.highlightHigh);
   solid.standing(p.x - 0.12, p.y + 0.62, p.z + 0.41, 0.68, 1.24, 0.03, rp.base);
+  emissive.standing(p.x, p.y + 1.89, p.z + 0.41, 0.9, 0.13, 0.03, rp.rose);
   const cans = [rp.foam, rp.rose, rp.gold, rp.iris];
-  for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) emissive.standing(p.x - 0.36 + i * 0.16, p.y + 0.7 + j * 0.29, p.z + 0.43, 0.09, 0.18, 0.03, cans[(i + j * 3) % 4]);
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) emissive.standing(p.x - 0.36 + i * 0.16, p.y + 0.68 + j * 0.28, p.z + 0.43, 0.09, 0.18, 0.03, cans[(i + j * 3) % 4]);
   solid.standing(p.x - 0.12, p.y + 0.2, p.z + 0.41, 0.68, 0.24, 0.03, rp.base);
   emissive.standing(p.x + 0.37, p.y + 1.2, p.z + 0.42, 0.12, 0.2, 0.03, rp.gold);
   lights.addLamp(ctx.islandId, at(p, 0, 1, 0.95), 3, rp.foam, 1.3);

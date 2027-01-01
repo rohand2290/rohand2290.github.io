@@ -6,6 +6,7 @@ import { boulder, type VoxelBatch } from '../voxels';
 import { BELL, CAP, TOWER, towerWidth } from '../forms';
 import type { LightRig } from '../../weather/lights';
 import { bench, blossomTree, boulders, cottage, crates, lampPost, lookout, marquee, path, pine, plaza, rowboat, shrubs, stringLights, vending } from './scenery';
+import { readingDesk } from './readingDesk';
 import { pond, stream } from './water';
 import { GRAPH_NODES, groveShroom } from '../../world/navGrid';
 
@@ -688,6 +689,7 @@ const builders: Record<string, PropBuilder> = {
   'forest-tree': pine,
   'arcade-cabinet': arcadeCabinet,
   lighthouse,
+  'reading-desk': readingDesk,
 };
 
 export function buildProp(ctx: PropContext, spec: PropSpec) {

@@ -22,6 +22,7 @@ import { Gulls } from './gulls';
 import { PuddleFish } from './fish';
 import { StepCat } from './cat';
 import { ROYCE_CAT_SEAT } from './props';
+import { BookPages } from './props/readingDesk';
 import { buildIsland, type IslandRecord } from './islands';
 import { TerrainBatch } from './terrain';
 import { bakeLighting, emissiveMaterial, islandBobAt, litMaterial, MAX_ISLANDS, setLightingTier, setMood, world as shared } from './lighting';
@@ -173,7 +174,7 @@ export class World {
     this.fx.enabled = new URLSearchParams(location.search).get('fx') !== 'off';
 
     // Ambient creatures: gulls circling each lighthouse lamp (about 5.9 above the island top),
-    // a fish leaping in every puddle, and a cat on the Royce Hall steps.
+    // a fish leaping in every puddle, and a cat on the Royce Hall steps. Loose pages leave the book.
     let fishSeed = 0;
     for (const spec of opts.spec.islands) {
       const [x, y, z] = spec.position;
@@ -187,6 +188,10 @@ export class World {
           const fish = new PuddleFish(new Vector3(px, y + 0.012, pz), Number(prop.r ?? 1), this.lights, fishSeed++);
           this.scene.add(fish.group);
           this.addUpdater((t) => fish.update(t, this.reduced));
+        } else if (prop.type === 'reading-desk') {
+          const pages = new BookPages(new Vector3(px, y, pz));
+          this.scene.add(pages.group);
+          this.addUpdater((t) => pages.update(t, this.reduced));
         } else if (prop.type === 'brick-building') {
           const [cx, cy, cz] = ROYCE_CAT_SEAT;
           const cat = new StepCat(new Vector3(px + cx, y + cy, pz + cz), Math.PI / 4);

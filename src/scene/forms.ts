@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, ConeGeometry, ExtrudeGeometry, Shape as Outline, SphereGeometry, TorusGeometry, Vector2, Vector3 } from 'three';
 import { mix, propColors, rosePine as rp } from '../palette';
 import { ball, lathe, Sculpt } from './sculpt';
+import { coverForm, deskForm } from './props/readingDesk';
 
 /**
  * Sculpted shapes for the scenery that boxes can't draw: mushroom caps and stems, the lighthouse's
@@ -8,7 +9,7 @@ import { ball, lathe, Sculpt } from './sculpt';
  * instance color, so most are placed with white or a pale tint.
  */
 
-export type Form = 'prism' | 'pyramid' | 'conic' | 'limb' | 'puff' | 'cabinet' | 'cap' | 'bell' | 'stem' | 'pad' | 'drum' | 'ring' | 'tower' | 'spire' | 'rock0' | 'rock1' | 'rock2';
+export type Form = 'prism' | 'pyramid' | 'conic' | 'limb' | 'puff' | 'cabinet' | 'cap' | 'bell' | 'stem' | 'pad' | 'drum' | 'ring' | 'tower' | 'spire' | 'desk' | 'cover' | 'rock0' | 'rock1' | 'rock2';
 
 type Profile = [number, number][];
 
@@ -211,6 +212,8 @@ export function makeForm(form: Form): BufferGeometry {
     case 'ring': return new Sculpt().add(new TorusGeometry(0.5, 0.018, 6, 36), '#ffffff', { turn: [Math.PI / 2, 0, 0] }).geometry();
     case 'tower': return towerForm();
     case 'spire': return spireForm();
+    case 'desk': return deskForm();
+    case 'cover': return coverForm();
     default: return rockForm(Number(form.slice(4)) + 3);
   }
 }

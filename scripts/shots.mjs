@@ -22,20 +22,22 @@ const VIEWS = {
 };
 
 /** Fill the screen with one island, UI hidden. `span` is how many world units fit across the short side. */
-const closeUp = (id, span, up = 1.5) => async (page) => {
+const closeUp = (id, span, up = 1.5, dx = 0, dz = 0) => async (page) => {
   await page.addStyleTag({ content: '#app{visibility:hidden}' });
-  await page.evaluate(([id, span, up]) => {
+  await page.evaluate(([id, span, up, dx, dz]) => {
     const w = window.__world;
     const i = w.islands.get(id);
     const s = Math.min(innerWidth, innerHeight) / span;
     const p = i.top.clone();
     p.y += up;
+    p.x += dx;
+    p.z += dz;
     w.stopFollowing();
     w.iso.maxScale = 200;
     const r = Math.SQRT1_2, u = 1 / Math.sqrt(6);
     w.iso.animateTo([(p.x - p.z) * r, (-p.x + 2 * p.y - p.z) * u, s], 0);
     w.focusOn?.(innerHeight / 2, true);
-  }, [id, span, up]);
+  }, [id, span, up, dx, dz]);
 };
 
 /** Close on the character standing on open grass, UI hidden. `yaw` turns them from facing the viewer. */
@@ -62,6 +64,8 @@ const SHOTS = {
   // Extras, for judging the rest of the world.
   arcade: { act: closeUp('arcade', 16) },
   campus: { act: closeUp('campus', 16) },
+  // Quire's reading desk.
+  deskclose: { act: closeUp('arcade', 6.5, 1.6, -4.6, 0.9) },
   labclose: { act: closeUp('lab', 17) },
   prompt: {
     act: async (page, view) => {

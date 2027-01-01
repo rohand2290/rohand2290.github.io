@@ -54,6 +54,8 @@ function propFootprint(p: PropSpec): [number, number] | null {
       return [5.8, 0.7];
     case 'vending':
       return [1.05, 0.8];
+    case 'reading-desk':
+      return [2.2, 1.7]; // it stands a little turned
     case 'cottage':
       return [2.4, 2];
     case 'rowboat':

@@ -217,26 +217,24 @@
       "footprint": 12,
       "label": [4.2, -2.9, 6.6],
       "props": [
-        { "type": "shrubs", "at": [4.4, -3.9], "bloom": "rose" },
-        { "type": "shrubs", "at": [-2.6, -4.6], "scale": 0.9, "bloom": "iris" },
         { "type": "bench", "at": [4.6, -1.4], "turn": -0.4 },
         {
           "type": "arcade-cabinet",
-          "at": [-1.5, 1],
+          "at": [-0.9, 1],
           "screen": "crt",
           "h": 3.4,
           "item": "chip8"
         },
         {
           "type": "arcade-cabinet",
-          "at": [2, 1.5],
+          "at": [2.5, 1.4],
           "screen": "warm",
           "h": 2.4,
           "item": "low-level"
         },
         {
           "type": "signpost",
-          "at": [3.5, 3.5]
+          "at": [2.4, 4.6]
         },
         {
           "type": "plaza",
@@ -245,33 +243,17 @@
           "d": 6
         },
         {
+          "type": "reading-desk",
+          "item": "quire",
+          "at": [-4.7, 1.2]
+        },
+        {
           "type": "marquee",
           "at": [-0.4, -2.2]
         },
         {
           "type": "vending",
-          "item": "quire",
-          "at": [-4.4, -1.2]
-        },
-        {
-          "type": "string-lights",
-          "at": [0, 0],
-          "poles": [
-            [-5.3, 2.9, 1.6],
-            [5.3, 2.9, 0.6]
-          ],
-          "points": [
-            [-5.3, 2.9, 1.6],
-            [-3.0, 3.5, -2.2]
-          ]
-        },
-        {
-          "type": "string-lights",
-          "at": [0, 0],
-          "points": [
-            [2.2, 3.5, -2.2],
-            [5.3, 2.9, 0.6]
-          ]
+          "at": [3.7, -3.8]
         },
         {
           "type": "puddle",

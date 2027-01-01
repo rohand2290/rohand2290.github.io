@@ -27,8 +27,8 @@ export interface Interactable {
   stand: Cell;
 }
 
-/** Footprint half-sizes and height of the props that can carry an item. */
-function shape(p: PropSpec): { hw: number; hd: number; h: number } {
+/** Footprint half-sizes and height of the props that can carry an item. `ahead` ones are read from straight in front. */
+function shape(p: PropSpec): { hw: number; hd: number; h: number; ahead?: boolean } {
   switch (p.type) {
     case 'signpost':
       return { hw: 0.45, hd: 0.15, h: 1.7 };
@@ -38,12 +38,12 @@ function shape(p: PropSpec): { hw: number; hd: number; h: number } {
       return { hw: 0.7, hd: 0.7, h: 5 };
     case 'arcade-cabinet': {
       const h = Number(p.h ?? 3);
-      return h > 3 ? { hw: 0.75, hd: 0.7, h } : { hw: 0.625, hd: 0.575, h };
+      return h > 3 ? { hw: 0.75, hd: 0.7, h, ahead: true } : { hw: 0.625, hd: 0.575, h, ahead: true };
     }
     case 'terminal':
       return { hw: 0.45, hd: 0.4, h: 1.6 };
-    case 'vending':
-      return { hw: 0.6, hd: 0.5, h: 2.4 };
+    case 'reading-desk':
+      return { hw: 1.1, hd: 0.85, h: 2, ahead: true };
     default:
       return { hw: 0.5, hd: 0.5, h: 1 };
   }
@@ -53,9 +53,9 @@ export function buildInteractables(specs: IslandSpec[], grid: NavGrid): Interact
   const out: Interactable[] = [];
   for (const spec of specs) {
     const [cx, y, cz] = spec.position;
-    const add = (item: string | null, kind: Interactable['kind'], x: number, z: number, hw: number, hd: number, height: number) => {
+    const add = (item: string | null, kind: Interactable['kind'], x: number, z: number, hw: number, hd: number, height: number, ahead = false) => {
       // Stand in front of it (toward the viewer), so the character faces it and stays visible.
-      const want = grid.cellAt(spec.id, x + hw + 0.6, z + hd + 0.6) ?? grid.cellAt(spec.id, x, z)!;
+      const want = grid.cellAt(spec.id, ahead ? x + 0.2 : x + hw + 0.6, z + hd + 0.6) ?? grid.cellAt(spec.id, x, z)!;
       const stand = grid.nearestWalkable(want)!;
       out.push({ island: spec.id, item, kind, x, z, hw, hd, height, y, stand });
     };
@@ -73,7 +73,7 @@ export function buildInteractables(specs: IslandSpec[], grid: NavGrid): Interact
         });
       } else if (typeof p.item === 'string') {
         const s = shape(p);
-        add(p.item, 'object', x, z, s.hw, s.hd, s.h);
+        add(p.item, 'object', x, z, s.hw, s.hd, s.h, s.ahead);
       }
     }
   }

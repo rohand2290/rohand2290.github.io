@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import worldJson from '../content/islands.json';
 import type { WorldSpec } from '../src/content/types';
 import { IslandGraph } from '../src/world/graph';
-import { buildInteractables, distanceTo, READ_RANGE } from '../src/world/interactables';
+import { buildInteractables, distanceTo, nearestInteractable, READ_RANGE } from '../src/world/interactables';
+import { phoneLayout } from '../src/world/layout';
 import { NavGrid } from '../src/world/navGrid';
 import { findGridPath, shortestIslandPath, type GraphEdge } from '../src/world/pathfinding';
 
@@ -84,6 +85,14 @@ describe('Signs and objects', () => {
 
   it('no sign or object is read from a bridge head (the two prompts would collide)', () => {
     for (const t of things) expect(graph.endsAt(t.stand)).toEqual([]);
+  });
+
+  it('standing where a trip to a thing ends, that thing is the one you read', () => {
+    for (const layout of [world, phoneLayout(world)]) {
+      const g = new NavGrid(layout.islands);
+      const all = buildInteractables(layout.islands, g);
+      for (const t of all) expect(nearestInteractable(all, t.island, g.center(t.stand)), `${t.island}/${t.item}`).toBe(t);
+    }
   });
 
   it('every item on a multi-item island has exactly one object of its own', () => {
