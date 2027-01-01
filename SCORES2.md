@@ -12,7 +12,7 @@ The Zelda reference images sit in `references/` itself (the four `.jpg` files), 
 | 5. Grove and Campus | kept, 6.8 (was 5.0) |
 | 6. Arcade, Lab and Lighthouse | kept, 6.7 (was 5.4) |
 | 7. Water | kept, 6.8 (was 5.1) |
-| 8. Life | |
+| 8. Life | kept, 6.8 (was 6.0) |
 | 9. Interface | |
 | 10. Projects | |
 | Final check | |
@@ -154,3 +154,25 @@ Last critic, new version: shape 6.5, shading 6.5, light 6.5, color 7, compositio
 - Flaws left: (1) puddles still look a little like stickers. (2) Stream and fall meet at a visible line. (3) The Lab and the back of the Arcade are the weakest in grayscale in the storm.
 - After the last critic, unjudged: thicker, paler mist in clear weather, a more broken foam line, less halo round the puddles.
 - Before `shots/s2-7-before`, after `shots/s2-7c` (the last changes show in `shots/s2-8-before`).
+
+## Round 8: Life. Kept.
+
+- Movement: a real run (lean, long strides, umbrella dragged back), a stretch in the air and a squash on landing, turning in mid-air, and legs that ease in and out of a walk. The shadow stays on the ground.
+- Ground: dust from running and landing, splashes in puddles and streams, and grass that parts round the feet.
+- Motes: soft round lights that wander, where there were flat hexagons. A few fireflies by each pond.
+- Creatures: larger gulls with arched, darker wings that keep apart; a smooth fish that curves with its leap and stays over its pond.
+- Camera: a damped spring, so it gathers speed as softly as it loses it.
+- Fixed on the way: the umbrella's red hook sat at the mouth in profile and looked like a tongue.
+
+| Blind critic | Old | New | Winner |
+| --- | --- | --- | --- |
+| 1 | 5.9 | 6.6 | new, clearly |
+| 2 | 6.3 | 6.8 | new, clearly |
+| 3 | 6.0 | 6.8 | new, clearly |
+
+Last critic, new version: shape 6.5, shading 6.5, light 7, color 7, composition 6.5, wonder 7. No score reached 8; the three tries are used.
+
+- Flaws left: (1) the long coat hides most of the legs, so the walk and the landing look mild. (2) A gull sometimes passes behind a label. (3) The cat mostly sits still.
+- After the last critic, unjudged: crisper two-tone dust, splashes in streams, a shadow that leans away from the sun.
+- Critics saw only stills. How the movement and camera feel has to be checked by hand.
+- Before `shots/s2-8-before`, after `shots/s2-8c` (the last changes show in `shots/s2-9-before`).

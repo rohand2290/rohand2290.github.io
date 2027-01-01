@@ -1,3 +1,4 @@
+import type { Mote } from '../scene/motes';
 import {
   AdditiveBlending,
   CanvasTexture,
@@ -138,6 +139,8 @@ export class LightRig {
   private readonly s = new Vector3();
   private readonly c = new Color();
 
+  readonly motes: Mote[] = [];
+
   hover: string | null = null;
   active: string | null = null;
   private now = 0;
@@ -179,6 +182,11 @@ export class LightRig {
 
   addScreen(index: number, color: string) {
     this.screens.push({ index, color: new Color(color), phase: Math.random() * 10 });
+  }
+
+  /** A round point of light: a spore, a spark, a firefly. */
+  addMote(at: Vector3, size: number, color: string, drift = 0.3) {
+    this.motes.push({ at, size, color, drift });
   }
 
   /** A tiny emissive voxel (a spore or a cap spot) that fades in and out on its own slow beat. */

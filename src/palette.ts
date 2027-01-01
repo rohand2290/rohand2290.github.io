@@ -76,7 +76,7 @@ export const propColors = {
   bridgePost: mix(rp.rose, rp.muted, 0.35),
   bridgeRope: rp.subtle,
   gullBody: rp.text,
-  gullWing: mix(rp.text, rp.subtle, 0.3),
+  gullWing: mix(rp.subtle, rp.iris, 0.3),
   gullTip: rp.base,
   gullBeak: rp.gold,
   fishBody: rp.gold,

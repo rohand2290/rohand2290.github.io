@@ -294,7 +294,7 @@ function helix(ctx: PropContext, p: Vector3) {
   // Sparks of gold climb beside it.
   for (let i = 0; i < 16; i++) {
     const a = i * 2.4, r = 1.35 + 0.5 * Math.abs(Math.sin(i * 7.3)), d = 0.05 + 0.05 * Math.abs(Math.sin(i * 3.1));
-    lights.addTwinkle(emissive.box(p.x + Math.cos(a) * r, p.y + 0.9 + i * 0.42, p.z + Math.sin(a) * r, d, d, d, palette.warmLight), palette.warmLight, i * 4.1);
+    lights.addMote(new Vector3(p.x + Math.cos(a) * r, p.y + 0.9 + i * 0.42, p.z + Math.sin(a) * r), d * 1.5, palette.warmLight, 0.18);
   }
 }
 
@@ -467,8 +467,7 @@ function mycelium(ctx: PropContext, a: Vector3, b: Vector3, seed: number) {
     }
     if (rand() < 0.5) {
       const sp = pts[i].clone().lerp(pts[i + 1], rand());
-      const idx = emissive.box(sp.x, sp.y + 0.03, sp.z, 0.09, 0.04, 0.09, propColors.spore);
-      lights.addTwinkle(idx, propColors.spore, seed + i * 7);
+      lights.addMote(sp.setY(sp.y + 0.06), 0.11, propColors.spore, 0);
     }
   }
 }
@@ -478,10 +477,10 @@ function mycelium(ctx: PropContext, a: Vector3, b: Vector3, seed: number) {
  * by mycelium threads in the grass, with spores drifting in the air above the caps.
  */
 function graphSculpture(ctx: PropContext, p: Vector3) {
-  const { emissive, lights } = ctx;
+  const { lights } = ctx;
   const nodes = GRAPH_NODES.map(([x, z, s]) => ({ pos: new Vector3(p.x + x, p.y, p.z + z), s }));
   GRAPH_EDGES.forEach(([a, b], i) => {
-    mycelium(ctx, nodes[a].pos.clone().setY(p.y + 0.03), nodes[b].pos.clone().setY(p.y + 0.03), 101 + i * 17);
+    mycelium(ctx, nodes[a].pos.clone().setY(p.y + 0.05), nodes[b].pos.clone().setY(p.y + 0.05), 101 + i * 17);
   });
   nodes.forEach((n, i) => {
     const { h, capW } = groveShroom(n.s);
@@ -504,14 +503,13 @@ function graphSculpture(ctx: PropContext, p: Vector3) {
   });
   // Spores hanging in the air over the caps.
   const rand = seeded(9001);
-  for (let k = 0; k < 46; k++) {
+  for (let k = 0; k < 36; k++) {
     const n = nodes[k % nodes.length];
     const { h } = groveShroom(n.s);
     const a = rand() * Math.PI * 2;
     const r = 0.4 + rand() * 2.2;
     const d = 0.05 + rand() * 0.05;
-    const idx = emissive.box(n.pos.x + Math.cos(a) * r, p.y + 0.6 + rand() * (h + 1.4), n.pos.z + Math.sin(a) * r, d, d, d, propColors.spore);
-    lights.addTwinkle(idx, propColors.spore, k * 3.7);
+    lights.addMote(new Vector3(n.pos.x + Math.cos(a) * r, p.y + 0.6 + rand() * (h + 1.4), n.pos.z + Math.sin(a) * r), d * 1.5, k % 6 ? propColors.spore : palette.warmLight, 0.4);
   }
 }
 

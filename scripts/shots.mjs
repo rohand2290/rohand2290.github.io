@@ -63,14 +63,23 @@ const moving = (run, jump = false) => async (page) => {
   await page.evaluate(([run, jump]) => {
     const w = window.__world, pl = window.__player, c = pl.controller;
     const i = w.islands.get('campus').top;
-    c.pos.x = i.x + 1; c.pos.z = i.z + 5;
+    // The longest clear run toward the left of the screen, as near the front as there is one.
+    const open = (x, z) => [-0.3, 0.3].every((o) => [-0.3, 0.3].every((q) => { const k = pl.grid.cellAt('campus', x + o, z + q); return k && pl.grid.walkable(k); }));
+    let best = -1;
+    for (let x = -8; x <= 8; x += 0.5) for (let z = -8; z <= 8; z += 0.5) {
+      let n = 0;
+      while (n < 24 && open(i.x + x - n * 0.25, i.z + z + n * 0.25)) n++;
+      const score = n + (x + z) * 0.4;
+      if (n > 12 && score > best) { best = score; c.pos.x = i.x + x; c.pos.z = i.z + z; }
+    }
     c.cell = pl.grid.cellAt('campus', c.pos.x, c.pos.z) ?? c.cell;
     w.iso.maxScale = 400;
     const r = Math.SQRT1_2, u = 1 / Math.sqrt(6), p = c.pos;
-    w.iso.animateTo([(p.x - p.z) * r, (-p.x + 2 * (p.y + 1) - p.z) * u, Math.min(innerWidth, innerHeight) / 5.5], 0);
-    pl.setInput(1, 0, run);
-    if (jump) pl.jump();
+    w.iso.animateTo([(p.x - p.z) * r, (-p.x + 2 * (p.y + 1) - p.z) * u, Math.min(innerWidth, innerHeight) / 7], 0);
   }, [run, jump]);
+  if (run) await page.keyboard.down('Shift');
+  await page.keyboard.down('a');
+  if (jump) await page.keyboard.press('Space');
   await page.waitForTimeout(jump ? 330 : 420);
 };
 
@@ -95,6 +104,7 @@ const SHOTS = {
   flash: { act: async (page) => page.evaluate(() => (window.__strike(), new Promise((r) => setTimeout(r, 160)))), settle: 0 },
   clear: { act: async (page) => (await page.locator('#weather-toggle').click(), page.locator('#weather-toggle').click()) },
   panel: { hash: '#lab/roche' },
+  note: { hash: '#grove' },
   // Water up close: Campus's pond and fall, and the whole drop of the Grove's.
   pondclose: { act: closeUp('campus', 11, -0.5) },
   fallclose: { act: closeUp('grove', 17, -6) },

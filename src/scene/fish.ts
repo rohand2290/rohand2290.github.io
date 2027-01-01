@@ -1,6 +1,7 @@
-import { Group, Vector3 } from 'three';
+import { Color, Group, Vector3 } from 'three';
 import { propColors } from '../palette';
-import { part, pivot } from './creatureParts';
+import { pivot } from './creatureParts';
+import { ball, Sculpt } from './sculpt';
 
 /**
  * A little clownfish-style fish that lives in a puddle: every several seconds it leaps out in a
@@ -9,6 +10,8 @@ import { part, pivot } from './creatureParts';
  */
 
 const JUMP_TIME = 0.9;
+/** Half the length of a leap, as a share of the pond's radius: it always lands back in the water. */
+const SPAN = 0.4;
 
 interface SplashTarget {
   splash(pos: Vector3): void;
@@ -16,18 +19,21 @@ interface SplashTarget {
 
 function buildFish(): { root: Group; tail: Group } {
   const { fishBody: body, fishStripe: stripe, fishEye: eye } = propColors;
+  const gold = new Color(body), pale = new Color(stripe);
   const root = new Group();
-  part(root, body, 0, 0, 0, 0.2, 0.12, 0.07);
-  part(root, body, 0.12, -0.005, 0, 0.06, 0.09, 0.06); // snout
-  part(root, body, 0.01, 0.075, 0, 0.1, 0.04, 0.025); // dorsal fin
-  part(root, body, 0.02, -0.07, 0, 0.06, 0.03, 0.025); // belly fin
-  // Pale bands, just proud of the body so they never z-fight.
-  part(root, stripe, 0.065, 0, 0, 0.035, 0.125, 0.075);
-  part(root, stripe, -0.055, 0, 0, 0.03, 0.115, 0.075);
-  for (const s of [-1, 1]) part(root, eye, 0.11, 0.02, s * 0.031, 0.025, 0.025, 0.01);
-  const tail = pivot(root, -0.1, 0, 0);
-  part(tail, stripe, -0.01, 0, 0, 0.02, 0.09, 0.05);
-  part(tail, body, -0.05, 0, 0, 0.06, 0.12, 0.02);
+  // Rings of the ball run across the body, so the bands painted on it have clean edges.
+  const trunk = ball(0, 24).rotateZ(Math.PI / 2);
+  new Sculpt()
+    .add(trunk, (p) => (Math.abs(p.x - 0.2) < 0.07 || Math.abs(p.x + 0.22) < 0.07 ? pale : gold), { size: [0.3, 0.16, 0.11] })
+    .add(ball(0, 12), body, { at: [-0.01, 0.075, 0], size: [0.15, 0.08, 0.025], turn: [0, 0, -0.25] })
+    .add(ball(0, 12), body, { at: [-0.01, -0.07, 0], size: [0.1, 0.06, 0.025], turn: [0, 0, 0.3] })
+    .add(ball(0, 10), eye, { at: [0.11, 0.022, 0.032], size: [0.028, 0.03, 0.016] })
+    .add(ball(0, 10), eye, { at: [0.11, 0.022, -0.032], size: [0.028, 0.03, 0.016] })
+    .build(root);
+  const tail = pivot(root, -0.13, 0, 0);
+  const fin = new Sculpt();
+  for (const s of [-1, 1]) fin.add(ball(0, 12), body, { at: [-0.055, s * 0.035, 0], size: [0.13, 0.065, 0.022], turn: [0, 0, -s * 0.6] });
+  fin.build(tail);
   return { root, tail };
 }
 
@@ -44,7 +50,7 @@ export class PuddleFish {
   /** `center` is the puddle surface, `r` its radius. */
   constructor(private readonly center: Vector3, private readonly r: number, private readonly ripples: SplashTarget, seed: number) {
     const { root, tail } = buildFish();
-    root.scale.setScalar(1.9);
+    root.scale.setScalar(1.25);
     root.visible = false;
     this.group = root;
     this.tail = tail;
@@ -76,8 +82,8 @@ export class PuddleFish {
       this.inWater = false;
       this.splashAt(0);
     }
-    const span = this.r * 0.55;
-    const h = 0.8 + this.r * 0.25;
+    const span = this.r * SPAN;
+    const h = 0.5 + this.r * 0.15;
     const x = (u * 2 - 1) * span;
     const y = 4 * h * u * (1 - u) - 0.08;
     const dir = this.tmp.set(Math.cos(this.heading), 0, Math.sin(this.heading));
@@ -87,12 +93,13 @@ export class PuddleFish {
     this.group.rotation.y = -this.heading;
     // Nose follows the arc: up on the way out, down on the way in.
     this.group.rotation.z = Math.atan2(4 * h * (1 - 2 * u), 2 * span);
-    this.tail.rotation.y = Math.sin(t * 30) * 0.5;
+    this.tail.rotation.y = Math.sin(t * 22) * 0.45;
+    this.tail.rotation.z = (u - 0.5) * -0.9; // the tail follows the curve of the leap
     return true;
   }
 
   private splashAt(u: number) {
-    const x = (u * 2 - 1) * this.r * 0.55;
+    const x = (u * 2 - 1) * this.r * SPAN;
     const dir = this.tmp.set(Math.cos(this.heading), 0, Math.sin(this.heading));
     this.ripples.splash(new Vector3(this.center.x + dir.x * x, this.center.y + 0.02, this.center.z + dir.z * x));
   }

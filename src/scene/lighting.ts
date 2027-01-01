@@ -102,6 +102,8 @@ export const world = {
   uTrails: { value: vec4s(MAX_TRAILS) },
   /** Puddles of standing rain: x, z, radius. */
   uDips: { value: vec4s(MAX_DIPS) },
+  /** The character's feet: x, z, and how firmly they press the grass aside. */
+  uFoot: { value: new Vector3() },
   uStreamInfo: { value: Array.from({ length: MAX_STREAMS }, () => new Vector2()) },
 };
 
@@ -224,6 +226,7 @@ uniform vec3 uColor;
 #ifdef SWAY
 uniform float uTime;
 uniform float uTops[${MAX_ISLANDS}];
+uniform vec3 uFoot;
 #endif
 vec3 toLinear(vec3 c) { return pow(c, vec3(2.2)); }
 void main() {
@@ -274,6 +277,12 @@ void main() {
   float give = clamp((wp.y - uTops[vIsland]) / 6.0, 0.0, 1.0) * 0.1;
   #endif
   wp.xz += vec2(-1.0, 0.55) * (w * gust - 0.5 * gust) * give;
+  #endif
+  #if defined(SWAY) && SWAY == 1
+  vec2 away = root - uFoot.xy;
+  float pressed = uFoot.z * smoothstep(0.85, 0.15, length(away)) * (wp.y - m[3].y);
+  wp.xz += away / (length(away) + 0.05) * pressed * 0.8;
+  wp.y -= pressed * 0.5;
   #endif
   wp.y += islandBob(wp.xz);
   gl_Position = projectionMatrix * viewMatrix * wp;

@@ -18,8 +18,10 @@ import { Rain, type RainMode } from '../weather/rain';
 import { IsoCamera, ISO_RIGHT, ISO_UP, screenPlaneBounds, type ScreenRect } from './camera';
 import { BridgeDip, buildBridges, type BridgeRecord } from './bridges';
 import { findDips, growFoliage } from './foliage';
-import { findTrails, MAX_TRAILS, trailPieces } from '../world/trails';
+import { findTrails, MAX_TRAILS, toLines, TRAIL_HALF, trailPieces, type Trail } from '../world/trails';
 import { Petals } from './petals';
+import { Puffs } from './puffs';
+import { buildMotes } from './motes';
 import { BLOSSOM_CROWN, layStones } from './props/scenery';
 import { Gulls } from './gulls';
 import { PuddleFish } from './fish';
@@ -114,6 +116,11 @@ export class World {
   private readonly floats: { amp: number; period: number; phase: number }[] = [];
   private readonly waterfalls: Waterfalls;
   private hasFollowed = false;
+  private readonly camVel = { x: 0, y: 0 };
+  /** Dust, grass and drops from the character's feet. */
+  readonly puffs = new Puffs();
+  private readonly dips: [number, number, number][];
+  private readonly worn: Trail[];
   private readonly bolt = makeBolt();
 
   constructor(opts: WorldOptions) {
@@ -161,8 +168,10 @@ export class World {
     // Waterfalls add their spring stones to the solid batch, so they go in before it's built.
     this.waterfalls = new Waterfalls(opts.spec.islands, this.islands, this.lights, solid);
     const trails = findTrails(opts.spec);
+    this.worn = [...trails.values()].flat();
     trailPieces(trails).slice(0, MAX_TRAILS).forEach((piece, i) => shared.uTrails.value[i].set(...piece));
     const dips = findDips(opts.spec, trails);
+    this.dips = dips;
     dips.slice(0, MAX_DIPS).forEach((d, i) => shared.uDips.value[i].set(...d, 0));
     for (const spec of opts.spec.islands) layStones(spec, trails.get(spec.id) ?? [], solid);
     const grass = growFoliage(opts.spec, this.islands, trails, dips, solid, opts.isPhone);
@@ -178,7 +187,9 @@ export class World {
     this.scene.add(land, solids.group, lit.group, glows.group, crowns.group);
     // Everything in the scene so far stands still on its island, so its shadows are drawn once.
     bakeLighting(this.renderer, this.scene, land, crowns.group.children.filter((m) => m.name === 'spray' || m.name === 'puff'), opts.isPhone);
-    this.scene.add(this.lights.group, this.waterfalls.group, grass);
+    const motes = this.lights.motes.filter((_, i) => !opts.isPhone || i % 5 < 3);
+    this.scene.add(this.lights.group, this.waterfalls.group, grass, this.puffs.mesh, buildMotes(motes));
+    this.addUpdater((_, dt) => this.puffs.update(dt));
 
     this.sky = new Sky(opts.isPhone);
     this.scene.add(this.backdrop(), this.bolt);
@@ -314,7 +325,18 @@ export class World {
     this.followTarget.copy(p);
   }
 
+  /** In a stream, or in one of the lawns' rain puddles (they dry up on a clear evening). */
+  inDip(x: number, z: number): boolean {
+    const stream = shared.uStreams.value.some((s, i) => shared.uStreamInfo.value[i].x > 0 && toLines([[[s.x, s.y], [s.z, s.w]]], x, z) < shared.uStreamInfo.value[i].x);
+    return stream || (shared.uWet.value > 0.9 && this.dips.some(([dx, dz, r]) => Math.hypot(x - dx, z - dz) < r));
+  }
+
+  onTrail(x: number, z: number): boolean {
+    return toLines(this.worn, x, z) < TRAIL_HALF;
+  }
+
   stopFollowing() {
+    this.camVel.x = this.camVel.y = 0;
     this.followTarget = null;
     this.leadGoal.set(0, 0, 0);
   }
@@ -332,10 +354,21 @@ export class World {
     const p = target.clone().add(this.reduced ? this.leadGoal.set(0, 0, 0) : this.lead);
     const r = this.opts.freeRect(false);
     const [tx, ty] = this.iso.viewFor(p.dot(ISO_RIGHT), p.dot(ISO_UP), (r.left + r.right) / 2, (r.top + r.bottom) / 2, this.iso.scale);
-    // Exponential ease: quick to start, settles softly. Reduced motion snaps.
-    const k = this.reduced ? 1 : 1 - Math.exp(-dt * 4);
-    this.iso.cx += (tx - this.iso.cx) * k;
-    this.iso.cy += (ty - this.iso.cy) * k;
+    // A critically damped spring: gathers speed as well as losing it, so the view never lurches
+    // when the character sets off. Reduced motion snaps.
+    if (this.reduced) {
+      this.iso.cx = tx;
+      this.iso.cy = ty;
+    } else {
+      const ease = (at: number, to: number, axis: 'x' | 'y') => {
+        const w = 9, k = w * dt, damp = 1 / (1 + k + 0.48 * k * k + 0.235 * k * k * k);
+        const off = at - to, push = (this.camVel[axis] + w * off) * dt;
+        this.camVel[axis] = (this.camVel[axis] - w * push) * damp;
+        return to + (off + push) * damp;
+      };
+      this.iso.cx = ease(this.iso.cx, tx, 'x');
+      this.iso.cy = ease(this.iso.cy, ty, 'y');
+    }
     this.iso.clamp();
     this.iso.apply();
     this.focusOn(this.iso.toScreen(target).y);

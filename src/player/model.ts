@@ -55,7 +55,7 @@ const SHOULDER = 0.52;
 const NECK = 0.62;
 const HAND = -0.44;
 /** Forward raise of the umbrella arm while walking (radians). */
-const UMBRELLA_RAISE = 1.0;
+const UMBRELLA_RAISE = 0.34;
 
 const turn = new Euler();
 const wanted = new Quaternion();
@@ -137,8 +137,8 @@ export class CharacterModel {
     // Umbrella: pivots at the right hand; the canopy spins on the shaft for the idle twirl.
     this.umbrella = pivot(this.armR, 0, HAND, 0);
     new Sculpt()
-      .add(lathe([[0.022, -0.2], [0.022, 1.68]], 8), c.handle)
-      .add(new TorusGeometry(0.075, 0.028, 8, 14, Math.PI), c.canopy, { at: [0, -0.2, 0.075], turn: [Math.PI, Math.PI / 2, 0] })
+      .add(lathe([[0.022, -0.13], [0.022, 1.68]], 8), c.handle)
+      .add(new TorusGeometry(0.05, 0.024, 8, 14, Math.PI), c.handle, { at: [0, -0.13, 0.05], turn: [Math.PI, Math.PI / 2, 0] })
       .build(this.umbrella);
     this.canopy = pivot(this.umbrella, 0, 1.25, 0);
     const canopy = new Sculpt();
@@ -152,17 +152,28 @@ export class CharacterModel {
     // A soft contact shadow so the character sits on the grass.
     this.shadow = new Mesh(
       new CircleGeometry(0.42, 24),
-      withBob(new MeshBasicMaterial({ color: lin(palette.ink), transparent: true, opacity: 0.45, depthWrite: false })),
+      withBob(new MeshBasicMaterial({ color: lin(palette.ink), transparent: true, opacity: 0.36, depthWrite: false })),
     );
-    this.shadow.rotation.x = -Math.PI / 2;
+    this.shadow.rotation.set(-Math.PI / 2, 0, Math.atan2(0.5, 0.6));
     this.shadow.position.y = 0.025;
     this.shadow.renderOrder = 2;
     this.root.add(this.shadow);
   }
 
+  /** The shadow stays on the ground under a jump, and tightens as the character rises. */
+  setHop(hop: number) {
+    const k = 1 - 0.4 * Math.min(1, hop);
+    // Drawn out a little away from the sun, and farther off the higher the jump.
+    this.shadow.position.set(0.12 + hop * 0.5, 0.025 - hop, -0.1 - hop * 0.42);
+    this.shadow.scale.set(k * 1.3, k * 0.9, 1);
+  }
+
   apply(p: Pose) {
     this.body.position.y = p.bob;
     this.body.rotation.z = p.roll;
+    this.body.scale.set(1 + p.squash * 0.55, 1 - p.squash, 1 + p.squash * 0.55);
+    this.legL.position.y = HIP + p.liftL;
+    this.legR.position.y = HIP + p.liftR;
     this.legL.rotation.x = -p.legL;
     this.legR.rotation.x = -p.legR;
     // On the rope the feet come in to one line.
@@ -179,7 +190,7 @@ export class CharacterModel {
     this.armR.rotation.z = -0.72 - 0.58 * out;
     // The shaft holds its own angle whatever the arm does: resting back over the shoulder, or
     // straight out to the side on the rope.
-    wanted.setFromEuler(turn.set(-0.34 * (1 - out), 0, p.umbrellaTilt - 0.05 * (1 - out)));
+    wanted.setFromEuler(turn.set(-(0.34 + p.drag) * (1 - out), 0, p.umbrellaTilt - 0.05 * (1 - out)));
     this.umbrella.quaternion.copy(this.armR.quaternion).invert().multiply(wanted);
     this.canopy.rotation.y = p.umbrellaSpin;
     // The free arm hangs off the flare of the coat, and goes out the other way when balancing.
