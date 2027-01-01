@@ -68,7 +68,25 @@ function clearing(isl: IslandSpec, trails: Trail[]) {
   };
 }
 
-export function growFoliage(spec: WorldSpec, islands: Map<string, IslandRecord>, trails: Map<string, Trail[]>, solid: VoxelBatch, isPhone: boolean): Object3D {
+/** Where rain stands on the lawns: two or three round puddles an island, each with room to spare, as [x, z, radius]. */
+export function findDips(spec: WorldSpec, trails: Map<string, Trail[]>): [number, number, number][] {
+  return spec.islands.flatMap((isl, n) => {
+    const [x, , z] = isl.position, half = isl.footprint / 2, r = rng(77 + n * 31);
+    const room = clearing(isl, trails.get(isl.id) ?? []), found: [number, number, number][] = [];
+    const want = isl.footprint > 13 ? 3 : 2;
+    for (let i = 0; i < 400 && found.length < want; i++) {
+      const size = 0.62 + 0.4 * r() * (i < 200 ? 1 : 0.3);
+      const px = x + (r() * 2 - 1) * (half - size - 0.5), pz = z + (r() * 2 - 1) * (half - size - 0.5);
+      // Toward the front, where nothing stands between them and the camera.
+      if (px - x + pz - z < half * 0.1 || room(px, pz) < size + 0.15) continue;
+      if (found.some(([qx, qz]) => Math.hypot(px - qx, pz - qz) < half * 0.7)) continue;
+      found.push([px, pz, size]);
+    }
+    return found;
+  });
+}
+
+export function growFoliage(spec: WorldSpec, islands: Map<string, IslandRecord>, trails: Map<string, Trail[]>, dips: [number, number, number][], solid: VoxelBatch, isPhone: boolean): Object3D {
   const spots: { p: Vector3; s: number; tall: number; c: Color }[] = [];
   const grass = new Color(palette.grassWet), light = new Color(palette.grassTip);
   const q = new Quaternion(), up = new Vector3(0, 1, 0), m = new Matrix4();
@@ -126,7 +144,7 @@ export function growFoliage(spec: WorldSpec, islands: Map<string, IslandRecord>,
       for (let k = 0; k < (isPhone ? 5 : 9); k++) {
         const b = r() * Math.PI * 2, d = 0.9 * Math.sqrt(r());
         const fx = px + Math.cos(b) * d, fz = pz + Math.sin(b) * d;
-        if (Math.abs(fx - x) > half - 0.1 || Math.abs(fz - z) > half - 0.1 || room(fx, fz) < 0.06) continue;
+        if (Math.abs(fx - x) > half - 0.1 || Math.abs(fz - z) > half - 0.1 || room(fx, fz) < 0.06 || dips.some(([qx, qz, k]) => Math.hypot(fx - qx, fz - qz) < k + 0.25)) continue;
         const h = 0.2 + r() * 0.16, s = 0.13 + r() * 0.09;
         solid.standing(fx, y, fz, 0.022, h, 0.022, mix(palette.grassWet, palette.grassTip, 0.4));
         solid.of('pad').box(fx, y + h, fz, s, s * 0.5, s, c);

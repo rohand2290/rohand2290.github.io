@@ -44,6 +44,7 @@ export const MAX_STREAMS = 32;
 export const SHAFTS = 4;
 /** Lamps per island. */
 export const LAMPS = 6;
+export const MAX_DIPS = 14;
 
 /** Palette hex to linear light. */
 export function lin(hex: string, k = 1): Color {
@@ -99,6 +100,8 @@ export const world = {
   uStreams: { value: vec4s(MAX_STREAMS) },
   /** Trails: world x, z of each end. */
   uTrails: { value: vec4s(MAX_TRAILS) },
+  /** Puddles of standing rain: x, z, radius. */
+  uDips: { value: vec4s(MAX_DIPS) },
   uStreamInfo: { value: Array.from({ length: MAX_STREAMS }, () => new Vector2()) },
 };
 
@@ -433,13 +436,10 @@ vec3 meadow(vec2 p, float stroke) {
 }
 /** World units inside the water's edge (negative on land), from the baked shoreline map. */
 float shore(vec2 p) { return texture2D(uGroundMap, (p - uGroundRect.xy) * uGroundRect.z).a; }
-/** Rain stands in the dips of the lawn, clear of the ponds and of anything built. They dry up when it clears. */
-float dipAt(vec2 p) { return vnoise(p * 0.44 + 9.0) * 0.86 + vnoise(p * 1.5 + 4.0) * 0.14 + 1.2 * (uWet - 1.0); }
+/** World units inside a puddle of standing rain. They shrink and dry up when it clears. */
+float dipAt(vec2 p) { return texture2D(uTrailMap, (p - uGroundRect.xy) * uGroundRect.z).g + 1.5 * (uWet - 1.0); }
 float trailAt(vec2 p) { return texture2D(uTrailMap, (p - uGroundRect.xy) * uGroundRect.z).r; }
-float standing(vec2 p, float dip, float pd) {
-  vec4 g = texture2D(uGroundMap, (p - uGroundRect.xy) * uGroundRect.z);
-  return smoothstep(0.75, 0.785, dip) * smoothstep(-0.45, -0.7, pd) * smoothstep(0.35, 0.2, g.g) * smoothstep(0.1, -0.2, trailAt(p));
-}
+float standing(float dip) { return smoothstep(-0.02, 0.06, dip); }
 #ifdef TERRAIN
 varying float vFade;
 uniform vec4 uStreams[${MAX_STREAMS}];
@@ -523,7 +523,7 @@ void main() {
   #endif
 
   #ifdef GRASS
-  if (h < 0.1 && standing(vPos.xz, dipAt(vPos.xz), shore(vPos.xz)) > 0.15) discard; // under water: blades would tear up its reflections
+  if (h < 0.1 && dipAt(vPos.xz) > 0.09) discard; // a few blades overhang a puddle's edge, none stand in the middle
   vec2 blade = clamp(vBlade, 0.0, 1.0);
   albedo *= meadow(vPos.xz, stroke) * 0.86 * (0.96 + 0.3 * blade.x * blade.x + 0.45 * blade.x * blade.y);
   #endif
@@ -549,15 +549,15 @@ void main() {
   if (lawn > 0.02 && h < 0.2) { // streams run on down the lip, under the head of the fall
     pd = shore(vPos.xz);
     // Standing rain is clear, flat and shallow, with the turf showing through.
-    float dip = dipAt(vPos.xz);
-    float stand = standing(vPos.xz, dip, pd) * smoothstep(-0.12, -0.04, h);
-    float shelf = smoothstep(0.6, 0.76, dip) * (1.0 - stand);
-    albedo *= 1.0 - 0.1 * shelf;
-    albedo = mix(albedo, albedo * 0.5 + vec3(0.02, 0.06, 0.085), stand);
-    albedo += vec3(0.022, 0.04, 0.045) * stand * smoothstep(0.81, 0.775, dip); // the skin of the water at its edge
+    float dip = dipAt(vPos.xz) + (vnoise(vPos.xz * 1.1) - 0.5) * 0.3;
+    float stand = standing(dip) * smoothstep(-0.12, -0.04, h);
+    float shelf = smoothstep(-0.28, 0.0, dip) * (1.0 - stand);
+    albedo *= 1.0 - 0.3 * shelf; // wet grass round the edge
+    albedo = mix(albedo, mix(albedo * 0.62 + vec3(0.012, 0.05, 0.06), vec3(0.03, 0.15, 0.18), smoothstep(0.03, 0.13, dip)), stand);
+    albedo += vec3(0.05, 0.095, 0.095) * 0.6 * stand * smoothstep(0.08, 0.04, dip) * (0.1 + 0.9 * smoothstep(0.4, 0.7, vnoise(vPos.xz * 1.9 + 7.0))); // the skin of the water at its edge
     m = normalize(mix(m, vec3(0.0, 1.0, 0.0), stand));
     gloss = mix(gloss, 130.0, stand);
-    reflective = max(reflective, stand * 0.68);
+    reflective = max(reflective, stand * 0.36);
     if (pd > -0.7) {
       vec2 e = vec2(0.12, 0.0);
       vec2 inward = vec2(shore(vPos.xz + e.xy) - shore(vPos.xz - e.xy), shore(vPos.xz + e.yx) - shore(vPos.xz - e.yx)) / 0.24;
@@ -574,17 +574,22 @@ void main() {
       // Shallows show the bed; the middle is deep. The bank nearest the light throws shade on the water.
       float depth = smoothstep(0.02, 0.5, pd);
       float shaded = smoothstep(0.2, 0.0, pd) * clamp(dot(inward, -normalize(uKeyDir.xz)) * 0.9 + 0.35, 0.0, 1.0);
-      vec3 water = mix(vec3(0.06, 0.2, 0.215) * (0.75 + 0.5 * grit), vec3(0.008, 0.045, 0.07), depth);
-      water *= 1.0 - 0.6 * shaded;
+      // Three flat tones of clear water, each with a soft edge, and slow bright cells of light on the bed.
+      vec3 water = mix(vec3(0.085, 0.245, 0.235), vec3(0.035, 0.165, 0.2), smoothstep(0.09, 0.19, pd));
+      water = mix(water, vec3(0.016, 0.11, 0.165), smoothstep(0.32, 0.44, pd + (vnoise(vPos.xz * 1.8 + uTime * 0.06) - 0.5) * 0.2));
+      vec2 drift = vPos.xz * 2.1 + vec2(vnoise(vPos.xz * 1.3 + uTime * 0.12), vnoise(vPos.zx * 1.3 - uTime * 0.1)) * 1.4;
+      float cells = 1.0 - abs(vnoise(drift) - vnoise(drift * 1.15 + 17.0)) * 5.0;
+      water += vec3(0.035, 0.085, 0.085) * smoothstep(0.55, 0.85, cells) * (1.0 - 0.6 * depth);
+      water *= 1.0 - 0.45 * shaded;
       if (puddle > 0.0) run = current(vPos.xz);
-      water = mix(water, vec3(0.05, 0.2, 0.24), run.x * 0.45);
+      water = mix(water, vec3(0.03, 0.17, 0.21), run.x * 0.55);
       water += vec3(0.32, 0.47, 0.52) * run.x * run.y * 0.8;
       // A bright thread where the water laps the earth.
-      water += vec3(0.09, 0.16, 0.18) * smoothstep(0.06, 0.02, pd) * (0.4 + 0.6 * vnoise(vPos.xz * 4.0 + uTime * 0.25));
+      water += vec3(0.15, 0.23, 0.23) * smoothstep(0.075, 0.045, pd) * smoothstep(0.52, 0.68, vnoise(vPos.xz * 2.2 + uTime * 0.15));
       albedo = mix(albedo, water, puddle);
       m = normalize(mix(m, vec3(0.0, 1.0, 0.0), puddle));
       gloss = mix(gloss, 160.0, puddle);
-      reflective = max(reflective, puddle * mix(0.56, 0.84, depth) * (1.0 - 0.35 * run.x * (0.4 + run.y)));
+      reflective = max(reflective, puddle * mix(0.26, 0.5, depth) * (1.0 - 0.35 * run.x * (0.4 + run.y)));
     }
   }
   #endif
@@ -745,6 +750,7 @@ void main() {
 const TRAILS = /* glsl */ `
 uniform vec4 uRect;
 uniform vec4 uTrails[${MAX_TRAILS}];
+uniform vec4 uDips[${MAX_DIPS}];
 varying vec2 vUv;
 void main() {
   vec2 p = uRect.xy + vUv / uRect.z;
@@ -754,7 +760,17 @@ void main() {
     float l = dot(ab, ab);
     if (l > 0.0) trail = max(trail, ${TRAIL_HALF} - length(p - a - ab * clamp(dot(p - a, ab) / l, 0.0, 1.0)));
   }
-  gl_FragColor = vec4(trail, 0.0, 0.0, 1.0);
+  // How far inside a puddle this is. Each is two rounded pools run together.
+  float dip = -2.0;
+  for (int i = 0; i < ${MAX_DIPS}; i++) {
+    float r = uDips[i].z, a = float(i) * 2.4;
+    if (r <= 0.0) continue;
+    vec2 q = p - uDips[i].xy, o = vec2(cos(a), sin(a)) * r * 0.42;
+    float one = r * 0.72 - length(q - o), two = r * 0.6 - length(q + o * 1.1);
+    float k = clamp(0.5 + 0.5 * (one - two) / 0.5, 0.0, 1.0);
+    dip = max(dip, mix(two, one, k) + 0.5 * k * (1.0 - k));
+  }
+  gl_FragColor = vec4(trail, dip, 0.0, 1.0);
 }`;
 
 /**
@@ -809,7 +825,7 @@ export function bakeLighting(renderer: WebGLRenderer, scene: Scene, terrain: Obj
   quad.material = new ShaderMaterial({
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: TRAILS,
-    uniforms: { uRect: world.uGroundRect, uTrails: world.uTrails },
+    uniforms: { uRect: world.uGroundRect, uTrails: world.uTrails, uDips: world.uDips },
     blending: NoBlending,
     depthTest: false,
   });

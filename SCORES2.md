@@ -11,7 +11,7 @@ The Zelda reference images sit in `references/` itself (the four `.jpg` files), 
 | 4. Land | kept, 6.7 (was 5.3) |
 | 5. Grove and Campus | kept, 6.8 (was 5.0) |
 | 6. Arcade, Lab and Lighthouse | kept, 6.7 (was 5.4) |
-| 7. Water | |
+| 7. Water | kept, 6.8 (was 5.1) |
 | 8. Life | |
 | 9. Interface | |
 | 10. Projects | |
@@ -134,3 +134,23 @@ Last critic, new version: shape 7, shading 6, light 6.5, color 6.5, composition 
 - After the last critic, unjudged: deeper blue strand, darker rungs and cabinet steps, a smaller floor, a violet VetsEZ terminal.
 - Grayscale: all five islands read in both weathers; the Lab's and Arcade's back edges are weakest in the storm.
 - Before `shots/s2-6-before`, after `shots/s2-6c` (the last changes show in `shots/s2-7-before`). JS 269 KB gzipped.
+
+## Round 7: Water. Kept.
+
+- Ponds and streams: clear teal in three soft depth bands, with slow light on the bed and short foam marks at the edge, instead of mirrors of a gray sky.
+- Puddles: two or three small rounded ones an island, each placed where it fits. The old ones came from noise and were cut into triangles by paths and rims.
+- Waterfalls: half as long again, widening as they drop, with foam at the lip and mist in the clouds' colors at the foot.
+- Rain: rings only on water, small droplets on grass. (The old marks looked like little faces.)
+- Fixed on the way: mist pushed to one side of each fall, and mist puffs with square edges.
+
+| Blind critic | Old | New | Winner |
+| --- | --- | --- | --- |
+| 1 | 5.6 | 6.7 | new, clearly |
+| 2 | 5.8 | 6.9 | new, clearly |
+| 3 | 5.1 | 6.8 | new, clearly |
+
+Last critic, new version: shape 6.5, shading 6.5, light 6.5, color 7, composition 7, wonder 7. No score reached 8; the three tries are used.
+
+- Flaws left: (1) puddles still look a little like stickers. (2) Stream and fall meet at a visible line. (3) The Lab and the back of the Arcade are the weakest in grayscale in the storm.
+- After the last critic, unjudged: thicker, paler mist in clear weather, a more broken foam line, less halo round the puddles.
+- Before `shots/s2-7-before`, after `shots/s2-7c` (the last changes show in `shots/s2-8-before`).

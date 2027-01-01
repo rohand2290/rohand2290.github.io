@@ -57,6 +57,23 @@ const portrait = (span, yaw = 0) => async (page) => {
   }, [span, yaw]);
 };
 
+/** The character under way across open grass, close up; with `jump`, caught around the landing. */
+const moving = (run, jump = false) => async (page) => {
+  await page.addStyleTag({ content: '#app{visibility:hidden}' });
+  await page.evaluate(([run, jump]) => {
+    const w = window.__world, pl = window.__player, c = pl.controller;
+    const i = w.islands.get('campus').top;
+    c.pos.x = i.x + 1; c.pos.z = i.z + 5;
+    c.cell = pl.grid.cellAt('campus', c.pos.x, c.pos.z) ?? c.cell;
+    w.iso.maxScale = 400;
+    const r = Math.SQRT1_2, u = 1 / Math.sqrt(6), p = c.pos;
+    w.iso.animateTo([(p.x - p.z) * r, (-p.x + 2 * (p.y + 1) - p.z) * u, Math.min(innerWidth, innerHeight) / 5.5], 0);
+    pl.setInput(1, 0, run);
+    if (jump) pl.jump();
+  }, [run, jump]);
+  await page.waitForTimeout(jump ? 330 : 420);
+};
+
 const SHOTS = {
   overview: {},
   lab: { hash: '#lab' },
@@ -90,6 +107,15 @@ const SHOTS = {
   hero: { act: portrait(5) },
   heroside: { act: portrait(5, Math.PI / 2) },
   heroback: { act: portrait(5, Math.PI) },
+  // Frames in motion: a run and a jump across Campus's front lawn, and the Grove's motes.
+  run: { act: moving(true), frames: 4, gap: 90, settle: 0 },
+  walk: { act: moving(false), frames: 4, gap: 140, settle: 0 },
+  land: { act: moving(false, true), frames: 5, gap: 70, settle: 0 },
+  motes: { act: closeUp('grove', 7, 2) },
+  gullclear: { act: async (page) => {
+    for (let i = 0; i < 2; i++) await page.locator('#weather-toggle').click();
+    await closeUp('lighthouse', 14, 6)(page);
+  } },
   gulls: { act: closeUp('lighthouse', 11, 7.5) },
   resume: { path: 'resume/', static: true },
 };
@@ -117,7 +143,7 @@ async function capture({ view, opts, name, shot }) {
   await shot.act?.(page, view);
   await page.waitForTimeout(shot.settle ?? 1000);
   for (let i = 0; i < (shot.frames ?? 1); i++) {
-    if (i) await page.waitForTimeout(200);
+    if (i) await page.waitForTimeout(shot.gap ?? 200);
     await page.screenshot({ path: `${out}/${name}${shot.frames ? i + 1 : ''}-${view}.jpg`, quality: 90, type: 'jpeg' });
   }
   await ctx.close();
